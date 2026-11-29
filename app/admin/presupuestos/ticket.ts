@@ -36,7 +36,7 @@ export function cuidados(materiales: (string | null | undefined)[]): { material:
 export function partirLineas(t: string, ancho: number, medir: (s: string) => number): string[] {
   const out: string[] = [];
   let l = '';
-  for (let w of t.split(/\s+/).filter(Boolean)) {
+  for (let w of t.split(/[^\S ]+/).filter(Boolean)) {
     while (medir(w) > ancho && w.length > 1) {
       let n = w.length - 1;
       while (n > 1 && medir(w.slice(0, n)) > ancho) n--;
@@ -65,6 +65,22 @@ function cargarLogo() {
   return logo;
 }
 
+/** «Q-2026-0049» → «Pedido #0049»: el formato serie-año-correlativo parece de factura. */
+export function numeroPedido(codigo: string): string {
+  return `Pedido #${codigo.match(/(\d+)$/)?.[1] ?? codigo}`;
+}
+
+/** Nombre de archivo → nombre legible: sin extensión, sin «obj_2_» ni «(1)», guiones bajos a espacios. */
+export function nombrePieza(archivo: string): string {
+  const limpio = archivo
+    .replace(/\.(stl|3mf|obj|step|stp)$/i, '')
+    .replace(/^obj_\d+_/i, '')
+    .replace(/\s*\(\d+\)$/, '')
+    .replace(/_+/g, ' ')
+    .trim();
+  return limpio || archivo;
+}
+
 /** Líneas del ticket: desglose («pieza.stl — PLA (~2 g…)») con material y colores; sin desglose, una línea con el total. */
 export function lineasTicket(q: Pick<Quote, 'desglose' | 'archivos' | 'descripcion'>, total: number, pzs: Pieza[] = []) {
   const desglose = (q.desglose as { lineas?: Linea[] } | null)?.lineas;
@@ -75,7 +91,7 @@ export function lineasTicket(q: Pick<Quote, 'desglose' | 'archivos' | 'descripci
     const material = p?.material ?? resto.split(' (')[0];
     const colores = (p?.colores ?? []).map((c) => c.nombre).join(', ');
     return {
-      nombre: (p && p.cantidad > 1 ? `${p.cantidad} × ` : '') + archivo.replace(/\.(stl|3mf|obj|step|stp)$/i, ''),
+      nombre: (p && p.cantidad > 1 ? `${p.cantidad} × ` : '') + nombrePieza(archivo),
       detalle: [material, colores].filter(Boolean).join(' · '),
       importe: Number(l.importe) || 0
     };
@@ -154,7 +170,8 @@ export async function ticketPedido(q: Quote, pzs: Pieza[] = [], cupon: CuponRow 
   raya(true);
 
   // Pedido y cliente.
-  texto(q.codigo, 'bold 44px sans-serif', 50, 'center');
+  texto('RESUMEN DE PEDIDO', 'bold 22px sans-serif', 30, 'center');
+  texto(numeroPedido(q.codigo), 'bold 40px sans-serif', 48, 'center');
   texto(new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }), '18px sans-serif', 26, 'center');
   texto(`Cliente: ${q.nombre}`, 'bold 22px sans-serif', 28, 'left', 2);
   raya();
@@ -206,10 +223,12 @@ export async function ticketPedido(q: Quote, pzs: Pieza[] = [], cupon: CuponRow 
     ctx.fillStyle = '#000';
     y += 66;
     texto(`${cupon.tipo === 'pct' ? `${cupon.valor} %` : euros(Number(cupon.valor))} de descuento`, 'bold 26px sans-serif', 32, 'center');
+    // Espacios duros dentro de cada condición: «mié, 31 mar» no se parte.
     const condiciones = [
       Number(cupon.pedido_minimo) > 0 ? `Pedido mínimo ${euros(Number(cupon.pedido_minimo))}` : '',
-      cupon.valido_hasta ? `Hasta el ${diaCorto(cupon.valido_hasta)}` : ''
-    ].filter(Boolean).join(' · ');
+      cupon.valido_hasta ? `Hasta el ${diaCorto(cupon.valido_hasta)}` : '',
+      cupon.max_usos === 1 ? 'Un solo uso' : ''
+    ].filter(Boolean).map((t) => t.replace(/ /g, ' ')).join(' · ');
     if (condiciones) texto(condiciones, '19px sans-serif', 24, 'center', 2);
     texto(`Úsalo en ${CONTACTO.dominio}`, '19px sans-serif', 24, 'center');
     raya();
@@ -221,7 +240,7 @@ export async function ticketPedido(q: Quote, pzs: Pieza[] = [], cupon: CuponRow 
   dibujarQr(CONTACTO.resena, 180);
   texto('¡Gracias por confiar en nosotros!', 'bold 22px sans-serif', 28, 'center');
   y += 10;
-  texto('Documento sin validez fiscal', '16px sans-serif', 20, 'center');
+  texto('Documento informativo, no es factura', '16px sans-serif', 20, 'center');
   y += 20;
 
   const out = document.createElement('canvas');
