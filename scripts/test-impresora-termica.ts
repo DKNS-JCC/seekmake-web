@@ -4,7 +4,7 @@
 //   npx tsx scripts/test-impresora-termica.ts
 
 import { ANCHO, crc8, empaquetar, orden } from '../lib/impresora-termica';
-import { cuidados, partirLineas } from '../app/admin/presupuestos/ticket';
+import { cuidados, nombrePieza, numeroPedido, partirLineas } from '../app/admin/presupuestos/ticket';
 import { check, done, section } from './_assert';
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -43,5 +43,12 @@ const ls = partirLineas('soporte_pared_estanteria_final_v3', 100, medir);
 check('una palabra sin espacios se corta por letras', ls.every((l) => medir(l) <= 100) && ls.join('') === 'soporte_pared_estanteria_final_v3', ls.join('|'));
 check('las palabras normales siguen partiendo por espacios', partirLineas('caja de tornillos', 100, medir).join('|') === 'caja de|tornillos');
 check('la palabra larga empieza línea nueva', partirLineas('2 × abcdefghijklmno', 100, medir).join('|') === '2 ×|abcdefghij|klmno');
+check('el espacio duro no se parte', partirLineas('aa bb cc', 60, medir).join('|') === 'aa|bb cc');
+
+section('Número y nombres de pieza');
+check('Q-2026-0049 → Pedido #0049', numeroPedido('Q-2026-0049') === 'Pedido #0049');
+check('obj_2_Uchwyt montażowy (1).stl → Uchwyt montażowy', nombrePieza('obj_2_Uchwyt montażowy (1).stl') === 'Uchwyt montażowy');
+check('soporte_movil.stl → soporte movil', nombrePieza('soporte_movil.stl') === 'soporte movil');
+check('un nombre que se queda vacío no desaparece', nombrePieza('obj_1_.stl') === 'obj_1_.stl');
 
 done();

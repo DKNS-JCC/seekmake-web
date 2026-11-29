@@ -27,7 +27,8 @@ export function BotonTicket({ q, piezas, onError }: { q: Quote; piezas: Pieza[];
       .select('*')
       .eq('activo', true)
       .then(({ data }) => {
-        const vivos = (data ?? []).filter((c) => !c.valido_hasta || c.valido_hasta >= hoy);
+        // Solo cupones con caducidad: uno sin fecha impreso se podría reclamar años después.
+        const vivos = (data ?? []).filter((c) => c.valido_hasta && c.valido_hasta >= hoy);
         setCupones(vivos);
         const guardado = localStorage.getItem(CLAVE) ?? '';
         setCupon(vivos.some((c) => c.codigo === guardado) ? guardado : '');
