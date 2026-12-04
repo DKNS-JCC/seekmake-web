@@ -46,7 +46,7 @@ const S: Servicio = {
     },
     {
       q: '¿Si pido varias salen más baratas?',
-      a: 'Sí. Desde 10 € la primera, y cuantas más pidas, menos cuesta cada una. Dinos cuántas quieres y te pasamos el precio.'
+      a: 'Sí. Desde 15 € la primera, y cuantas más pidas, menos cuesta cada una. Dinos cuántas quieres y te pasamos el precio.'
     },
     {
       q: '¿Cuánto tarda?',
@@ -55,7 +55,7 @@ const S: Servicio = {
   ],
   waMensaje: 'Hola, os escribo desde la web. Quería pedir una litofanía personalizada con una foto.',
   hermano: { href: '/servicios/llaveros-personalizados/', texto: 'los llaveros personalizados en 3D' },
-  ficha: { precio: 'Desde 10 €', tamano: '10 x 15 cm', plazo: '2 días de taller' }
+  ficha: { precio: 'Desde 15 €', tamano: '10 x 15 cm', plazo: '2 días de taller' }
 };
 
 export const metadata = servicioMetadata(S);

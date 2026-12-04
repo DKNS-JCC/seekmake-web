@@ -542,13 +542,15 @@ await check('get_quote_status sigue funcionando igual que antes', async () => {
 // ═══ tasador v4 (0024) ═════════════════════════════════════════════════════
 console.log('\n▸ Tasador: precio como la Calculadora y calibración');
 
-await check('quote_settings pasa a modo calculadora con mínimo 5,80 €', async () => {
+await check('quote_settings en modo calculadora con los precios calibrados (mínimo 6 €)', async () => {
   const { rows } = await client.query('select config from public.quote_settings where id = 1');
   const c = rows[0].config;
   assert(c.modo_precio === 'calculadora', `modo ${c.modo_precio}`);
-  assert(Number(c.precio_minimo) === 5.8, `mínimo ${c.precio_minimo}`);
+  assert(Number(c.precio_minimo) === 6, `mínimo ${c.precio_minimo}`);
   assert(Number(c.tarifa_preparacion) === 0, 'sigue cobrando preparación');
-  assert(Array.isArray(c.descuentos_cantidad) && c.descuentos_cantidad.length === 0, 'descuentos no vacíos');
+  assert(JSON.stringify(c.descuentos_cantidad) === '[{"min":50,"pct":5}]', `descuentos ${JSON.stringify(c.descuentos_cantidad)}`);
+  assert(Number(c.calculadora.mano_obra_h) === 0.5, `mano de obra ${c.calculadora.mano_obra_h}`);
+  assert(!('Nylon ' in (c.materiales ?? {})), 'sigue la clave «Nylon »');
   assert(Number(c.calculadora.markup) === 2.3 && Number(c.calculadora.precio_kg.PLA) === 20, 'costes raros');
   assert(Array.isArray(c.resistencia) && c.resistencia.length === 4, 'perdió las resistencias');
 });

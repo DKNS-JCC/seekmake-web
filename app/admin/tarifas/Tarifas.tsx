@@ -501,7 +501,7 @@ export function Tarifas({ modo }: { modo: 'precios' | 'tasador' }) {
               }
             />
           </Field>
-          <Field label="Multicolor: € por color extra">
+          <Field label="Multicolor: € por color extra y cama">
             <Num
               value={settings.recargo_multicolor.por_color_extra}
               step={0.5}
@@ -658,13 +658,17 @@ export function Tarifas({ modo }: { modo: 'precios' | 'tasador' }) {
                   )}
                 </select>
               </Field>
+              <Field label="Mano de obra (€/h impresión)" hint="Se suma a la hora de máquina sin markup: atención, preparación y capacidad del taller">
+                <Num value={settings.calculadora.mano_obra_h ?? 0} step={0.05} onChange={(v) => patch((s) => { s.calculadora.mano_obra_h = v; return s; })} />
+              </Field>
               <Field label="Retirar soportes (€/ud)" hint="Se suma a las piezas que llevan soportes. 0 = Limpio">
                 <Num value={settings.calculadora.postpro_soportes_eur} step={0.5} onChange={(v) => patch((s) => { s.calculadora.postpro_soportes_eur = v; return s; })} />
               </Field>
             </div>
             <p style={{ fontSize: 13, marginTop: 4 }}>
               Máquina: <strong>{costeHoraMaquina(settings.calculadora).toFixed(4)} €/h</strong> de coste ×{' '}
-              {factorCalculadora(settings.calculadora).toFixed(2)} ={' '}
+              {factorCalculadora(settings.calculadora).toFixed(2)}
+              {(settings.calculadora.mano_obra_h ?? 0) > 0 && <> + {Number(settings.calculadora.mano_obra_h).toFixed(2)} €/h de mano de obra</>} ={' '}
               <strong>{settings.precio_hora.toFixed(3)} €/h</strong> cobrados.
             </p>
             {!sincronizado && (

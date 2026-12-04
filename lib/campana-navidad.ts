@@ -29,7 +29,7 @@ export const PRODUCTOS: ProductoNavidad[] = [
   {
     id: 'figura-foto',
     nombre: 'Figura desde tu foto',
-    precio: 'Desde 20 €',
+    precio: 'Desde 25 €',
     tamano: '10 cm de alto',
     plazo: '3 días de taller',
     descripcion:
@@ -45,7 +45,7 @@ export const PRODUCTOS: ProductoNavidad[] = [
   {
     id: 'litofania',
     nombre: 'Litofanía',
-    precio: 'Desde 10 €',
+    precio: 'Desde 15 €',
     tamano: '10 x 15 cm',
     plazo: '2 días de taller',
     descripcion:
@@ -57,7 +57,7 @@ export const PRODUCTOS: ProductoNavidad[] = [
   {
     id: 'nombre',
     nombre: 'Nombre o llavero personalizado',
-    precio: 'A consultar',
+    precio: 'Desde 6 €',
     tamano: 'Unos 6 cm',
     plazo: '2 días de taller',
     descripcion:
