@@ -740,8 +740,6 @@ export default function NuevoEncargo() {
           material_contabilizado: false,
           is_shared: false,
           shared_split: null,
-          stripe_payment_url: '',
-          stripe_session_id: '',
           notes: '',
           repeticiones_error: 0,
           imagen_path: '',

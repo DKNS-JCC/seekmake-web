@@ -30,7 +30,7 @@ Auth: Firebase Auth email+password; el mapeo usuario→empresa se guarda en Fire
 
 **Báscula ESP8266** (descubierta en `firestore.rules`): un dispositivo hardware lee `data/inventory` de Firestore **sin autenticación** (API key embebida en el firmware) y escribe pesajes en `filament_readings`. La app no consume `filament_readings` — solo lo escribe la báscula. Tras la migración, la lectura de inventario de la báscula quedará obsoleta salvo que se actualice el firmware para apuntar a Supabase (PostgREST + anon key) o se mantenga Firebase vivo solo para ella. **Decisión (2026-08-03): retirada** — las rules de Firebase pueden pasar a solo lectura sin excepciones y el proyecto cerrarse tras el margen de 30 días.
 
-Secretos hoy en cliente (a corregir en fase 3): `global_config.stripe_secret_key` y `global_config.email_app_password` viajan al renderer.
+Secretos en cliente: `global_config.stripe_secret_key` y `global_config.email_app_password` viajaban al renderer. **Resuelto (2026-12-04, migración `20261204120000_config_sin_secretos`):** Stripe eliminado y la contraseña de Gmail de 3DCC fuera de la config (los correos salen de las edge functions con el secret `GMAIL_APP_PASSWORD`); un trigger impide que vuelvan.
 
 ### Web (Supabase)
 
