@@ -989,3 +989,11 @@
         font-size: var(--fs-min);
     }
 }
+
+/* Subgrupos dentro de cada material: básicos, metalizados, fluorescentes, especiales */
+.mu-grupo {
+    grid-column: 1 / -1; margin: 8px 0 -4px;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-min); font-weight: 400;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+}
+.mu-grupo:first-child { margin-top: 0; }

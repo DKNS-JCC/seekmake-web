@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { createClient } from '@/lib/supabase/client';
 import type { Filamento } from '@/lib/types';
 import type { ParsedModel, Pieza } from '@/lib/quote/types';
-import { createStudio, type Studio } from '@/lib/three/studio';
+import { createStudio, entornoEstudio, type Studio } from '@/lib/three/studio';
 import { acabadoMaterialProps, applyMaterialUpdate, buildMaterialUpdate } from '@/lib/three/materials';
 import { noRastrear } from '@/lib/tracking';
 import { disposeModel } from './modelo';
@@ -35,6 +35,7 @@ export function useVisor(setActivePart: (i: number) => void): Visor {
   useEffect(() => {
     const studio = createStudio(canvasRef.current, wrapRef.current);
     if (!studio) return;
+    textureCacheRef.current.set('entorno', entornoEstudio(studio.renderer));
     stateRef.current = studio;
 
     // A tap (not an orbit drag) on the model picks the zone under the finger.

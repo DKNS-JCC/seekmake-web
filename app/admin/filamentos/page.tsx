@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { acabadoLabel, type Acabado, type Color, type Filamento } from '@/lib/types';
 import { Drawer } from '../_components/Drawer';
 import { Field, inputStyle } from '../_components/Field';
 import { ColorEditor } from '../_components/ColorEditor';
 import { colorPreviewStyle, esMulticolor, paleta } from '@/lib/color-preview';
+import { grupoDe, ordenarColores } from '@/lib/color-orden';
 import { SaveButton, SaveState } from '../_components/SaveButton';
 import { AdminCabecera } from '../_components/AdminNav';
 import { useConfirm } from '../_components/useConfirm';
@@ -56,7 +57,7 @@ export default function AdminFilamentos() {
   const [colorDirty, setColorDirty] = useState(false);
 
   // Filamento (material) drawer state
-  const [matDraft, setMatDraft] = useState<Omit<Filamento, 'id'> | null>(null);
+  const [matDraft, setMatDraft] = useState<Omit<Filamento, 'id' | 'orden_manual'> | null>(null);
   const [editingMatId, setEditingMatId] = useState<string | null>(null);
   const [matSave, setMatSave] = useState<SaveState>('idle');
   const [matDirty, setMatDirty] = useState(false);
@@ -219,6 +220,41 @@ export default function AdminFilamentos() {
     }, 800);
   }
 
+  // Mover un color dentro de su subgrupo pasa el material a orden a mano: se
+  // guarda la posición de todos sus colores tal y como se ven ahora.
+  async function moverColor(c: Color, paso: -1 | 1) {
+    if (!active) return;
+    const lista = ordenarColores(colores.filter((x) => x.filamento_id === active), filamentos);
+    const i = lista.findIndex((x) => x.id === c.id);
+    const j = i + paso;
+    if (!lista[j] || grupoDe(lista[j]) !== grupoDe(c)) return;
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+    const pos = new Map(lista.map((x, k) => [x.id, k]));
+    const cambian = lista.filter((x, k) => x.orden !== k);
+    setColores((p) => p.map((x) => (pos.has(x.id) ? { ...x, orden: pos.get(x.id)! } : x)));
+    setFilamentos((p) => p.map((f) => (f.id === active ? { ...f, orden_manual: true } : f)));
+    const s = supabase();
+    const res = await Promise.all([
+      ...cambian.map((x) => s.from('colores').update({ orden: pos.get(x.id)! }).eq('id', x.id)),
+      s.from('filamentos').update({ orden_manual: true }).eq('id', active)
+    ]);
+    const err = res.find((r) => r.error)?.error;
+    if (err) {
+      setError(mensajeDeError(err, 'No se pudo guardar el orden'));
+      await refresh();
+    }
+  }
+
+  async function ordenAutomatico() {
+    if (!active) return;
+    setFilamentos((p) => p.map((f) => (f.id === active ? { ...f, orden_manual: false } : f)));
+    const { error } = await supabase().from('filamentos').update({ orden_manual: false }).eq('id', active);
+    if (error) {
+      setError(mensajeDeError(error, 'No se pudo volver al orden automático'));
+      await refresh();
+    }
+  }
+
   async function deleteColor(c: Color) {
     if (!(await confirmar({ mensaje: `¿Eliminar el color "${c.nombre}"?` }))) return;
     const { error } = await supabase().from('colores').delete().eq('id', c.id);
@@ -231,7 +267,7 @@ export default function AdminFilamentos() {
   if (authed === false) return <AccesoDenegado />;
 
   const activeFilamento = filamentos.find((f) => f.id === active);
-  const visibleColors = colores.filter((c) => c.filamento_id === active);
+  const visibleColors = ordenarColores(colores.filter((c) => c.filamento_id === active), filamentos);
   const colorsInSameMaterial = visibleColors;
 
   return (
@@ -370,10 +406,26 @@ export default function AdminFilamentos() {
                   </button>
                 </div>
 
+                <p className="fil-orden">
+                  {activeFilamento?.orden_manual ? (
+                    <>
+                      Orden a mano.{' '}
+                      <button type="button" style={btnLink} onClick={ordenAutomatico}>
+                        Volver al orden automático
+                      </button>
+                    </>
+                  ) : (
+                    'Se ordenan solos por tipo y tono. Usa las flechas para cambiar alguno a mano.'
+                  )}
+                </p>
+
                 <div className="color-grid">
-                  {visibleColors.map((c) => (
+                  {visibleColors.map((c, i) => (
+                    <Fragment key={c.id}>
+                    {grupoDe(c) !== (i > 0 ? grupoDe(visibleColors[i - 1]) : null) && (
+                      <h3 className="fil-grupo">{grupoDe(c)}</h3>
+                    )}
                     <article
-                      key={c.id}
                       className="color-card"
                       {...activable(() => startColorEdit(c), `Editar el color ${c.nombre}`)}
                     >
@@ -410,7 +462,32 @@ export default function AdminFilamentos() {
                       >
                         ×
                       </button>
+                      <div className="color-mover">
+                        <button
+                          type="button"
+                          aria-label={`Mover ${c.nombre} antes`}
+                          disabled={i === 0 || grupoDe(visibleColors[i - 1]) !== grupoDe(c)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moverColor(c, -1);
+                          }}
+                        >
+                          ←
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Mover ${c.nombre} después`}
+                          disabled={!visibleColors[i + 1] || grupoDe(visibleColors[i + 1]) !== grupoDe(c)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moverColor(c, 1);
+                          }}
+                        >
+                          →
+                        </button>
+                      </div>
                     </article>
+                    </Fragment>
                   ))}
                   {visibleColors.length === 0 && (
                     <p

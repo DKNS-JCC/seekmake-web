@@ -20,6 +20,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Color, Filamento } from '@/lib/types';
+import { colorPreviewStyle } from '@/lib/color-preview';
+import { ordenarColores } from '@/lib/color-orden';
 import { useAdminAuth, AccesoDenegado } from '../_components/useAdminAuth';
 import { AdminCabecera } from '../_components/AdminNav';
 import { ErrorBanner } from '../_components/ErrorBanner';
@@ -371,13 +373,20 @@ export default function NuevoEncargo() {
 
   const colores = catalogo.colores;
   const filPorId = useMemo(() => new Map(catalogo.filamentos.map((x) => [x.id, x])), [catalogo.filamentos]);
+  // «PLA SILK/MARBLE» o «PETG CF» no tienen filamento propio en el catálogo: son
+  // los colores de acabado especial (metálico, textura) de su familia, y el
+  // material base se queda con el resto.
   const coloresDe = useCallback(
-    (material: string) =>
-      colores.filter((c) => {
+    (material: string) => {
+      const deFamilia = colores.filter((c) => {
         const fil = filPorId.get(c.filamento_id);
         return fil && familia(fil.material) === familia(material);
-      }),
-    [colores, filPorId]
+      });
+      const variante = /silk|marble|seda|m[aá]rmol|\bcf\b|carbono/i.test(material);
+      const propios = deFamilia.filter((c) => (c.acabado === 'Metálico' || c.acabado === 'Textura') === variante);
+      return ordenarColores(propios.length ? propios : deFamilia, catalogo.filamentos);
+    },
+    [colores, filPorId, catalogo.filamentos]
   );
 
   const clientes = useMemo(() => {
@@ -1028,12 +1037,10 @@ export default function NuevoEncargo() {
             <div className="enc-lineas">
               {f.lineas.map((l, i) => {
                 const opc = coloresDe(l.material);
-                const muestra = opc.find((c) => c.nombre === l.color)?.hex;
                 const g = parseNumero(l.gramos);
                 const kg = cfg.filament_types.find((t) => t.name === l.material)?.price_per_kg ?? 0;
                 return (
                   <div key={l.id} className="enc-linea">
-                    <span className="enc-muestra" style={{ background: muestra ?? 'transparent' }} aria-hidden="true" />
                     <label className="enc-campo">
                       <span className="enc-rotulo">Material{f.lineas.length > 1 ? `, línea ${i + 1}` : ''}</span>
                       <select
@@ -1046,25 +1053,6 @@ export default function NuevoEncargo() {
                           <option key={t.name} value={t.name}>{t.name}</option>
                         ))}
                       </select>
-                    </label>
-                    <label className="enc-campo">
-                      <span className="enc-rotulo">Color{f.lineas.length > 1 ? `, línea ${i + 1}` : ''}</span>
-                      <select
-                        id={`enc-c-${i}`}
-                        className="enc-input"
-                        value={l.color}
-                        aria-invalid={!!ver(`c${i}`) || undefined}
-                        aria-describedby={ver(`c${i}`) ? `err-c${i}` : undefined}
-                        onChange={(e) => setLinea(l.id, { color: e.target.value })}
-                        onBlur={() => tocar(`c${i}`)}
-                      >
-                        <option value="">Elige color</option>
-                        {opc.map((c) => (
-                          <option key={c.id} value={c.nombre}>{c.nombre}</option>
-                        ))}
-                        {l.color && !opc.some((c) => c.nombre === l.color) && <option value={l.color}>{l.color}</option>}
-                      </select>
-                      {ver(`c${i}`) && <span id={`err-c${i}`} className="enc-error">{ver(`c${i}`)}</span>}
                     </label>
                     {i > 0 && (
                       <label className="enc-campo enc-campo-g">
@@ -1096,6 +1084,34 @@ export default function NuevoEncargo() {
                         ✕
                       </button>
                     )}
+                    <fieldset
+                      className="enc-campo enc-colores"
+                      aria-invalid={!!ver(`c${i}`) || undefined}
+                      aria-describedby={ver(`c${i}`) ? `err-c${i}` : undefined}
+                    >
+                      <legend className="enc-rotulo">
+                        Color{f.lineas.length > 1 ? `, línea ${i + 1}` : ''}
+                        {l.color && <span className="enc-color-elegido"> · {l.color}</span>}
+                      </legend>
+                      <div className="enc-swatches">
+                        {opc.map((c, j) => (
+                          <label key={c.id} className="enc-swatch" title={c.nombre}>
+                            <input
+                              type="radio"
+                              id={j === 0 ? `enc-c-${i}` : undefined}
+                              name={`enc-c-${l.id}`}
+                              value={c.nombre}
+                              checked={l.color === c.nombre}
+                              aria-label={c.nombre}
+                              onChange={() => setLinea(l.id, { color: c.nombre })}
+                              onBlur={() => tocar(`c${i}`)}
+                            />
+                            <span style={colorPreviewStyle(c)} />
+                          </label>
+                        ))}
+                      </div>
+                      {ver(`c${i}`) && <span id={`err-c${i}`} className="enc-error">{ver(`c${i}`)}</span>}
+                    </fieldset>
                   </div>
                 );
               })}
