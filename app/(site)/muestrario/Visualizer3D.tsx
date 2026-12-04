@@ -6,6 +6,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { acabadoLabel, type Color, type Filamento } from '@/lib/types';
 import { colorPreviewStyle } from '@/lib/color-preview';
+import { entornoEstudio } from '@/lib/three/studio';
 import {
   acabadoMaterialProps,
   applyMaterialUpdate,
@@ -88,6 +89,7 @@ export function Visualizer3D({
     rim.position.set(0, -20, -80);
     const ambient = new THREE.AmbientLight(0xffffff, 0.18);
     scene.add(hemi, key, fill, rim, ambient);
+    textureCacheRef.current.set('entorno', entornoEstudio(renderer));
 
     // Subtle ground shadow plane
     const groundMat = new THREE.MeshBasicMaterial({
@@ -189,8 +191,8 @@ export function Visualizer3D({
       const initialProps = selected
         ? buildMaterialUpdate(selected, textureCacheRef.current)
         : { props: acabadoMaterialProps('#cccccc', null), map: null };
-      const material = new THREE.MeshPhysicalMaterial(initialProps.props);
-      if (initialProps.map) material.map = initialProps.map;
+      const material = new THREE.MeshPhysicalMaterial();
+      applyMaterialUpdate(material, initialProps.props, initialProps.map);
       const mesh = new THREE.Mesh(geometry, material);
 
       // Orient STL Z-up → three.js Y-up

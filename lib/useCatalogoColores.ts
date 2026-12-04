@@ -11,9 +11,10 @@
 // indexable), then re-fetch on mount and swap in whatever is current. The
 // tasador already did this for `quote_settings`; this brings colours in line.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Color, Filamento } from '@/lib/types';
+import { ordenarColores } from '@/lib/color-orden';
 
 export type CatalogoColores = {
   filamentos: Filamento[];
@@ -54,5 +55,7 @@ export function useCatalogoColores(
     };
   }, []);
 
-  return { ...datos, cargando };
+  // Siempre en el orden del muestrario: subgrupo y tono (lib/color-orden.ts).
+  const colores = useMemo(() => ordenarColores(datos.colores, datos.filamentos), [datos]);
+  return { filamentos: datos.filamentos, colores, cargando };
 }

@@ -4,6 +4,22 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+/**
+ * Una sala de estudio que reflejar. Sin ella la seda y la purpurina no tienen
+ * nada que devolver y el plata se ve casi negro. NO va en scene.environment:
+ * eso aclaraba todos los colores. Se guarda en la caché de texturas del visor
+ * con la clave 'entorno' y solo la usan esos acabados (lib/three/materials).
+ */
+export function entornoEstudio(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const sala = new RoomEnvironment();
+  const env = pmrem.fromScene(sala, 0.04).texture;
+  sala.dispose();
+  pmrem.dispose();
+  return env;
+}
 
 export interface Studio {
   renderer: THREE.WebGLRenderer;

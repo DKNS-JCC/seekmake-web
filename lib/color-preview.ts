@@ -12,7 +12,66 @@ export type ColorMuestra = {
   hex: string;
   muestra_colores?: string[] | null;
   muestra_tipo?: MuestraTipo | null;
+  /** Con nombre y acabado el cuadradito lleva textura (mármol, purpurina…). */
+  nombre?: string | null;
+  acabado?: string | null;
 };
+
+type Capa = { img: string; size: string; pos?: string };
+
+const svg = (cuerpo: string, tam: number) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${tam}' height='${tam}'>${cuerpo}</svg>`
+  )}")`;
+
+/** Motas al azar (semilla fija: siempre el mismo dibujo) en una loseta. */
+function motas(n: number, colores: string[], rMin: number, rMax: number, tam: number, semilla: number): string {
+  let x = semilla;
+  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  let c = '';
+  for (let i = 0; i < n; i++) {
+    const r = rMin + rnd() * (rMax - rMin);
+    c += `<circle cx='${(rnd() * tam).toFixed(1)}' cy='${(rnd() * tam).toFixed(1)}' r='${r.toFixed(2)}' fill='${colores[Math.floor(rnd() * colores.length)]}'/>`;
+  }
+  return svg(c, tam);
+}
+
+// Texturas de los filamentos especiales, a partir de cómo quedan impresos:
+// - mármol: base clara con motas de piedra oscuras y grises de varios tamaños;
+// - purpurina (Galaxy): el color de fondo lleno de destellos pequeños;
+// - fibra de carbono (PETG-CF): mate, grano fino, sin tejido;
+// - seda/metalizado: una franja de brillo y bordes más oscuros.
+const MARMOL: Capa[] = [
+  { img: motas(120, ['rgba(20,20,20,.85)', 'rgba(45,45,45,.7)'], 0.35, 0.9, 90, 11), size: '90px 90px' },
+  { img: motas(28, ['rgba(70,70,70,.55)', 'rgba(110,110,110,.5)'], 1, 2.2, 90, 23), size: '90px 90px' }
+];
+const PURPURINA: Capa[] = [
+  { img: motas(130, ['rgba(255,255,255,.95)', 'rgba(255,255,255,.7)', 'rgba(215,255,225,.8)', 'rgba(255,248,210,.7)'], 0.3, 0.85, 90, 5), size: '90px 90px' }
+];
+const CARBONO: Capa[] = [
+  {
+    img: svg(
+      "<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#g)' opacity='0.22'/>",
+      120
+    ),
+    size: '120px 120px'
+  }
+];
+const SEDA: Capa[] = [
+  {
+    img: 'linear-gradient(115deg, rgba(0,0,0,.22), rgba(255,255,255,0) 30%, rgba(255,255,255,.55) 48%, rgba(255,255,255,0) 62%, rgba(0,0,0,.25))',
+    size: '100% 100%'
+  }
+];
+
+function texturaDe(c: ColorMuestra): Capa[] {
+  const n = c.nombre ?? '';
+  if (/m[aá]rmol|marble/i.test(n)) return MARMOL;
+  if (/carbono|carbon/i.test(n)) return CARBONO;
+  if (c.acabado === 'Purpurina') return PURPURINA;
+  if (c.acabado === 'Metálico') return SEDA;
+  return [];
+}
 
 export const MUESTRA_TIPOS: { id: MuestraTipo; label: string; hint: string }[] = [
   { id: 'solido', label: 'Sólido', hint: 'Un único color' },
@@ -49,6 +108,20 @@ export function esMulticolor(c: ColorMuestra): boolean {
  * to the first tone so the strip has no visible seam.
  */
 export function colorPreviewStyle(c: ColorMuestra): CSSProperties {
+  const base = fondoBase(c);
+  const capas = texturaDe(c);
+  if (!capas.length) return base;
+  const fondo: Capa[] = base.backgroundImage ? [{ img: String(base.backgroundImage), size: '100% 100%' }] : [];
+  const todas = [...capas, ...fondo];
+  return {
+    backgroundColor: base.backgroundColor,
+    backgroundImage: todas.map((x) => x.img).join(', '),
+    backgroundSize: todas.map((x) => x.size).join(', '),
+    backgroundPosition: todas.map((x) => x.pos ?? '0 0').join(', ')
+  };
+}
+
+function fondoBase(c: ColorMuestra): CSSProperties {
   const tones = paleta(c);
   const tipo = tipoDe(c);
 

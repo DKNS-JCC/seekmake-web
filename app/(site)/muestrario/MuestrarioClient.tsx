@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { acabadoLabel, type Acabado, type Color, type Filamento } from '@/lib/types';
 import { colorPreviewStyle } from '@/lib/color-preview';
+import { grupoDe } from '@/lib/color-orden';
 import { useCatalogoColores } from '@/lib/useCatalogoColores';
 import './muestrario.css';
 import { whatsappUrl } from '@/lib/contacto';
@@ -70,7 +71,7 @@ function getFinishClass(acabado: Acabado | null | undefined): string {
     'Translucido': 'finish-translucido',
     'Textura':     'finish-textura',
     'Brillante':   'finish-brillante',
-    'Purpurina':   'finish-purpurina',
+    'Purpurina':   '', // los destellos ya van en colorPreviewStyle
     'Mate':        'finish-mate',
     'Flexible':    'finish-flexible'
   };
@@ -574,7 +575,11 @@ export function MuestrarioClient({
                 )}
 
                 <div className="mu-color-grid">
-                  {items.map((c) => {
+                  {items.map((c, i) => {
+                    const grupo = grupoDe(c);
+                    const nuevoGrupo =
+                      grupoDe(items[0]) !== grupoDe(items[items.length - 1]) &&
+                      (i === 0 || grupoDe(items[i - 1]) !== grupo);
                     const matches = filteredCardId(c);
                     const finishClass = getFinishClass(c.acabado);
                     const glowStyle =
@@ -582,8 +587,9 @@ export function MuestrarioClient({
                         ? ({ ['--glow-color' as any]: c.hex } as React.CSSProperties)
                         : {};
                     return (
+                      <Fragment key={c.id}>
+                      {nuevoGrupo && <h3 className="mu-grupo">{grupo}</h3>}
                       <div
-                        key={c.id}
                         className={'mu-color-card' + (matches ? '' : ' dimmed')}
                         title={c.nombre}
                         {...activable(() => openModal(c, f.nombre), `Ver el color ${c.nombre}`)}
@@ -596,7 +602,7 @@ export function MuestrarioClient({
                           {c.agotado && (
                             <div className="mu-swatch-agotado">AGOTADO</div>
                           )}
-                          {c.acabado && (
+                          {c.acabado && grupo !== 'Metalizados' && grupo !== 'Fluorescentes' && (
                             <span className="mu-swatch-acabado">{acabadoLabel(c.acabado)}</span>
                           )}
                         </div>
@@ -605,6 +611,7 @@ export function MuestrarioClient({
                           <div className="mu-color-hex">{c.hex}</div>
                         </div>
                       </div>
+                      </Fragment>
                     );
                   })}
                 </div>

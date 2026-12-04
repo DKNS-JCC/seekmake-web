@@ -111,62 +111,72 @@ export function ensureUVs(geometry: THREE.BufferGeometry): void {
 
 // ─── Procedural textures ────────────────────────────────────────────────
 
+// PETG-CF impreso no tiene tejido de fibra: es mate, gris carbón, con grano
+// fino y las capas casi tapadas (fichas de Elegoo, Qidi, Bambu).
 export function makeCarbonFiberTexture(hexBase: string): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-
-  const base = new THREE.Color(hexBase);
-  const dark = base.clone().multiplyScalar(0.22);
-  const light = base.clone().multiplyScalar(1.0);
-  const darkHex = '#' + dark.getHexString();
-  const lightHex = '#' + light.getHexString();
-
-  ctx.fillStyle = darkHex;
+  ctx.fillStyle = hexBase;
   ctx.fillRect(0, 0, size, size);
-
-  const cells = 8;
-  const cell = size / cells;
-  for (let row = 0; row < cells; row++) {
-    for (let col = 0; col < cells; col++) {
-      const isHoriz = (row + col) % 2 === 0;
-      const x = col * cell;
-      const y = row * cell;
-      const grad = isHoriz
-        ? ctx.createLinearGradient(x, y, x, y + cell)
-        : ctx.createLinearGradient(x, y, x + cell, y);
-      grad.addColorStop(0, darkHex);
-      grad.addColorStop(0.5, lightHex);
-      grad.addColorStop(1, darkHex);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, cell, cell);
-
-      // strand sub-streaks
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 0.6;
-      ctx.beginPath();
-      const steps = 5;
-      for (let s = 1; s < steps; s++) {
-        const p = (s / steps) * cell;
-        if (isHoriz) {
-          ctx.moveTo(x, y + p);
-          ctx.lineTo(x + cell, y + p);
-        } else {
-          ctx.moveTo(x + p, y);
-          ctx.lineTo(x + p, y + cell);
-        }
-      }
-      ctx.stroke();
-    }
+  // Grano: motas claras y oscuras de un píxel.
+  for (let i = 0; i < 9000; i++) {
+    const claro = Math.random() < 0.45;
+    ctx.fillStyle = claro ? `rgba(255,255,255,${0.04 + Math.random() * 0.08})` : `rgba(0,0,0,${0.1 + Math.random() * 0.15})`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
   }
+  // Capas muy suaves.
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let y = 0; y < size; y += 4) ctx.fillRect(0, y, size, 1);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(5, 5);
+  tex.repeat.set(3, 3);
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// Purpurina (Galaxy): el color de fondo lleno de escamas que destellan. Devuelve
+// el color y una máscara de metal: solo las escamas reflejan el entorno, así
+// brillan al girar la pieza.
+export function makeGlitterTextures(hexBase: string): { map: THREE.CanvasTexture; metal: THREE.CanvasTexture } {
+  const size = 512;
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return c;
+  };
+  const cMap = mk();
+  const cMetal = mk();
+  const ctx = cMap.getContext('2d')!;
+  const mtx = cMetal.getContext('2d')!;
+  ctx.fillStyle = hexBase;
+  ctx.fillRect(0, 0, size, size);
+  mtx.fillStyle = '#000';
+  mtx.fillRect(0, 0, size, size);
+  const claro = '#' + new THREE.Color(hexBase).lerp(new THREE.Color('#ffffff'), 0.75).getHexString();
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = Math.random() < 0.85 ? 0.8 : 1.6;
+    ctx.fillStyle = Math.random() < 0.6 ? '#ffffff' : claro;
+    ctx.globalAlpha = 0.5 + Math.random() * 0.5;
+    ctx.fillRect(x, y, r, r);
+    mtx.fillStyle = '#fff';
+    mtx.fillRect(x, y, r, r);
+  }
+  ctx.globalAlpha = 1;
+  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    t.anisotropy = 4;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: tex(cMap, true), metal: tex(cMetal, false) };
 }
 
 export function makeMarbleTexture(hexBase: string): THREE.CanvasTexture {
@@ -188,6 +198,14 @@ export function makeMarbleTexture(hexBase: string): THREE.CanvasTexture {
     ctx.fillStyle = `rgba(15,15,15,${a})`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Mid-grey flakes: the mineral filler, what makes it read as stone
+  for (let i = 0; i < 500; i++) {
+    ctx.fillStyle = `rgba(110,110,110,${0.35 + Math.random() * 0.35})`;
+    ctx.beginPath();
+    ctx.arc(Math.random() * size, Math.random() * size, Math.random() * 1.8 + 0.6, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -266,7 +284,9 @@ export function acabadoMaterialProps(hex: string, acabado: Acabado | null) {
     case 'Brillante':
       return { color, roughness: 0.18, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.08, transmission: 0 };
     case 'Metálico':
-      return { color, roughness: 0.32, metalness: 0.9, clearcoat: 0.15, clearcoatRoughness: 0.25, transmission: 0 };
+      // Seda: plástico muy brillante con reflejo metálico, no metal puro. Con
+      // metalness 0.9 y sin entorno que reflejar, el plata salía casi negro.
+      return { color, roughness: 0.28, metalness: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 0.6, transmission: 0 };
     case 'Translucido':
       // Less transparent than v1 — keep some perceived opacity.
       return {
@@ -287,13 +307,13 @@ export function acabadoMaterialProps(hex: string, acabado: Acabado | null) {
         roughness: 0.55,
         metalness: 0,
         emissive: color.clone(),
-        emissiveIntensity: 0.55,
+        emissiveIntensity: 0.2, // más se quemaba a crema con el tone mapping
         clearcoat: 0.15,
         clearcoatRoughness: 0.3,
         transmission: 0
       };
     case 'Purpurina':
-      return { color, roughness: 0.28, metalness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.2, transmission: 0 };
+      return { color, roughness: 0.35, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.15, envMapIntensity: 0.25, transmission: 0 };
     case 'Textura':
       return { color, roughness: 0.85, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.5, transmission: 0 };
     case 'Flexible':
@@ -327,7 +347,23 @@ export function buildMaterialUpdate(
   const multiTipo = tipoDe(c);
 
   let map: THREE.Texture | null = null;
-  if (cf) {
+  if (c.acabado === 'Purpurina' && !cf && !mb) {
+    const key = `gl-${hex}`;
+    let t = cache.get(key);
+    let m = cache.get(key + '-metal');
+    if (!t || !m) {
+      const g = makeGlitterTextures(hex);
+      t = g.map;
+      m = g.metal;
+      cache.set(key, t);
+      cache.set(key + '-metal', m);
+    }
+    map = t;
+    props.color = new THREE.Color(0xffffff);
+    props.metalness = 1; // escalado por la máscara: solo las escamas
+    props.metalnessMap = m;
+    props.roughness = 0.3;
+  } else if (cf) {
     const key = `cf-${hex}`;
     let t = cache.get(key);
     if (!t) {
@@ -336,10 +372,10 @@ export function buildMaterialUpdate(
     }
     map = t;
     props.color = new THREE.Color(0xffffff); // texture is pre-tinted
-    props.roughness = 0.42;
-    props.metalness = 0.05;
-    props.clearcoat = 0.45;
-    props.clearcoatRoughness = 0.18;
+    props.roughness = 0.78;
+    props.metalness = 0;
+    props.clearcoat = 0.05;
+    props.clearcoatRoughness = 0.6;
   } else if (mb) {
     const key = `mb-${hex}`;
     let t = cache.get(key);
@@ -365,6 +401,8 @@ export function buildMaterialUpdate(
     props.metalness = Math.min(props.metalness ?? 0, 0.08);
   }
 
+  // Solo seda y purpurina reflejan la sala de estudio (ver entornoEstudio).
+  if (props.envMapIntensity) props.envMap = cache.get('entorno') ?? null;
   return { props, map };
 }
 
@@ -390,5 +428,8 @@ export function applyMaterialUpdate(
   mat.emissive = props.emissive ?? new THREE.Color(0x000000);
   mat.emissiveIntensity = props.emissiveIntensity ?? 0;
   mat.map = map;
+  mat.metalnessMap = props.metalnessMap ?? null;
+  mat.envMap = props.envMap ?? null;
+  mat.envMapIntensity = props.envMapIntensity ?? 1;
   mat.needsUpdate = true;
 }

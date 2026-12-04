@@ -26,6 +26,8 @@ export type Filamento = {
   nombre: string;
   descripcion: string;
   orden: number;
+  /** Sus colores van por `orden` (puesto a mano) en vez de por tono. */
+  orden_manual: boolean;
 };
 
 export type Color = {
@@ -419,7 +421,7 @@ export type Database = {
     Tables: {
       filamentos: {
         Row: Filamento;
-        Insert: Omit<Filamento, 'id'> & { id?: string };
+        Insert: Omit<Filamento, 'id' | 'orden_manual'> & { id?: string; orden_manual?: boolean };
         Update: Partial<Filamento>;
         Relationships: [];
       };
