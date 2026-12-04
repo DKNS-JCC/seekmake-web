@@ -106,7 +106,9 @@ export async function imprimirCanvas(canvas: HTMLCanvasElement, intensidad = 0x5
   const hecho = respuesta(resp, 0xaa, 30000);
   for (let i = 0; i < datos.length; i += BYTES_FILA) {
     await canal.writeValueWithoutResponse(datos.slice(i, i + BYTES_FILA));
-    await esperar(5); // ponytail: ritmo fijo que funcionó en pruebas; subir si se corta la imagen
+    // ponytail: ritmo fijo. Con 5 ms las filas muy negras (bandas, siluetas) llegaban antes de
+    // imprimirse y el ticket salía torcido; 12 ms es lo que funcionó con las pegatinas.
+    await esperar(12);
   }
   await ctrl.writeValueWithoutResponse(orden(0xad, [0x00]));
   await hecho;

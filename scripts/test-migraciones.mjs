@@ -542,13 +542,15 @@ await check('get_quote_status sigue funcionando igual que antes', async () => {
 // ═══ tasador v4 (0024) ═════════════════════════════════════════════════════
 console.log('\n▸ Tasador: precio como la Calculadora y calibración');
 
-await check('quote_settings pasa a modo calculadora con mínimo 5,80 €', async () => {
+await check('quote_settings en modo calculadora con los precios calibrados (mínimo 6 €)', async () => {
   const { rows } = await client.query('select config from public.quote_settings where id = 1');
   const c = rows[0].config;
   assert(c.modo_precio === 'calculadora', `modo ${c.modo_precio}`);
-  assert(Number(c.precio_minimo) === 5.8, `mínimo ${c.precio_minimo}`);
+  assert(Number(c.precio_minimo) === 6, `mínimo ${c.precio_minimo}`);
   assert(Number(c.tarifa_preparacion) === 0, 'sigue cobrando preparación');
-  assert(Array.isArray(c.descuentos_cantidad) && c.descuentos_cantidad.length === 0, 'descuentos no vacíos');
+  assert(JSON.stringify(c.descuentos_cantidad) === '[{"min":50,"pct":5}]', `descuentos ${JSON.stringify(c.descuentos_cantidad)}`);
+  assert(Number(c.calculadora.mano_obra_h) === 0.5, `mano de obra ${c.calculadora.mano_obra_h}`);
+  assert(!('Nylon ' in (c.materiales ?? {})), 'sigue la clave «Nylon »');
   assert(Number(c.calculadora.markup) === 2.3 && Number(c.calculadora.precio_kg.PLA) === 20, 'costes raros');
   assert(Array.isArray(c.resistencia) && c.resistencia.length === 4, 'perdió las resistencias');
 });
@@ -697,11 +699,20 @@ await check('un pedido vivo de 3DCC recibe su quote de la Calculadora', async ()
   assert(q.estado === 'aceptado' && q.descripcion === 'Soporte' && /^Q-\d{4}-\d{4}$/.test(q.codigo), `quote ${q.estado} ${q.codigo}`);
 });
 
-await check('archivados, descartados y SILAB3D no reciben quote', async () => {
-  for (const [e, id] of [['3dcc', 'LEG00002'], ['3dcc', 'LEG00004'], ['silab3d', 'SIL00001']]) {
-    const o = await orden(e, id);
-    assert(o.quote_id === null, `${id} tiene quote`);
-  }
+// 0027 los dejaba sin quote; 20261202120000 los mete en el histórico.
+await check('archivados y descartados de 3DCC salen en el histórico; SILAB3D no', async () => {
+  assert((await orden('silab3d', 'SIL00001')).quote_id === null, 'SILAB3D tiene quote');
+  const { rows } = await client.query(
+    `select o.id, q.estado, q.archivado, q.pago, q.importe_pagado::float as pagado,
+            (select count(*)::int from public.cobros c where c.quote_id = q.id) as cobros
+       from public.orders o join public.quotes q on q.id = o.quote_id
+      where o.id in ('LEG00002', 'LEG00004') order by o.id`
+  );
+  assert(rows.length === 2, `con quote: ${rows.length}`);
+  const [viejo, desc] = rows;
+  assert(viejo.estado === 'entregado' && viejo.archivado, `LEG00002 ${viejo.estado}`);
+  assert(viejo.pago === 'pagado' && viejo.pagado === 50 && viejo.cobros === 1, `cobros ${viejo.pago} ${viejo.pagado} ${viejo.cobros}`);
+  assert(desc.estado === 'rechazado' && desc.archivado, `LEG00004 ${desc.estado}`);
 });
 
 await check('una solicitud web viva sin pedido recibe su pedido; una cerrada no', async () => {

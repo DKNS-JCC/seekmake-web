@@ -81,6 +81,13 @@ export interface CostesCalculadora {
   /** Post-processing per unit when the part needs supports, €. */
   postpro_soportes_eur: number;
   /**
+   * Workshop time per print hour (€/h), added to the machine rate WITHOUT
+   * markup, like the Calculadora's design/post-processing labour. Web-owned
+   * (the Calculadora sync leaves it alone). Calibrated against the shop's own
+   * accepted orders: see migration 20261204180000_precios_calibrados.
+   */
+  mano_obra_h?: number;
+  /**
    * Set by the database when these costs were copied from the Calculadora's
    * own config (trigger on empresa_docs, migration 0024): the printer name
    * and when. The web then shows them read-only.
@@ -424,7 +431,7 @@ export function normalizeSettings(raw: unknown): QuoteSettings {
   if (s.modo_precio === 'calculadora') {
     // Same money as the desktop app: cost × (markup + error).
     const f = factorCalculadora(s.calculadora);
-    s.precio_hora = round4(costeHoraMaquina(s.calculadora) * f);
+    s.precio_hora = round4(costeHoraMaquina(s.calculadora) * f + Math.max(0, num(s.calculadora.mano_obra_h)));
     for (const [k, m] of Object.entries(s.materiales)) {
       const kg = precioKgDe(s.calculadora, k);
       if (kg !== undefined) m.precio_g = round4((kg / 1000) * f);
@@ -621,19 +628,22 @@ export function cotizar(
       extras.push(`acabado +${acabadoPct}%`);
     }
 
-    // Multicolor surcharge on this piece: % + flat per extra color.
+    // Multicolor surcharge on this piece: % per unit + flat per extra color
+    // per plate (the purge on each color change is shared by every copy on
+    // the plate, so a batch of keyrings does not pay it once per keyring).
     const colores = numColores(p.colores);
+    let fijoMulticolor = 0;
     if (colores > 1) {
-      unidad =
-        unidad * (1 + settings.recargo_multicolor.base_pct / 100) +
-        settings.recargo_multicolor.por_color_extra * (colores - 1);
+      unidad *= 1 + settings.recargo_multicolor.base_pct / 100;
+      fijoMulticolor =
+        settings.recargo_multicolor.por_color_extra * (colores - 1) * Math.max(1, Math.floor(num(p.camas)) || cantidad);
       extras.push(`${colores} colores`);
     }
     if (p.metodo === 'capas' && cantidad > 1 && p.porCama > 1) {
       extras.push(`${p.porCama} por cama`);
     }
 
-    const subtotal = redondear(unidad * cantidad, settings.redondeo);
+    const subtotal = redondear(unidad * cantidad + fijoMulticolor, settings.redondeo);
 
     piezasOut.push({
       nombre: p.nombre,

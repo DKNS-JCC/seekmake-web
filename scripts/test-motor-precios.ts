@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert';
 import { computeQuote, normalizeSettings, type Cupon, type PiezaInput } from '../lib/quote/pricing';
-import { computeServerQuote } from '../supabase/functions/_shared/precios';
+import { computeServerQuote, numColores } from '../supabase/functions/_shared/precios';
 import { analizarPieza } from '../lib/quote/estimador/analizar';
 import { configAnalisis } from '../lib/quote/estimador';
 import { archivosDe, browserCases, serverCases } from './_casos-precios';
@@ -43,13 +43,47 @@ section('submit-quote: mismo precio que antes de unificar (300 pedidos)');
     { nombre: string; salida: unknown }[];
   const casos = serverCases();
   check('mismos casos que en la foto', casos.length === antes.length && casos.every((c, i) => c.nombre === antes[i].nombre));
+  // Diciembre 2026: el fijo multicolor pasó de por unidad a por cama, así que
+  // los lotes multicolor que comparten cama ya no cobran lo de la foto (ver
+  // la sección «multicolor por cama»). Todo lo demás, al céntimo.
+  const loteMulticolor = (c: (typeof casos)[number]) =>
+    c.archivos.some((a: any) => {
+      const n = Math.max(1, Math.floor(a.cantidad));
+      return numColores(a.colores) > 1 && Math.ceil(n / Math.max(1, Math.floor(Number(a.metricas?.por_cama) || 1))) < n;
+    });
   let distintos = 0;
+  let comparados = 0;
   for (const [i, c] of casos.entries()) {
+    if (loteMulticolor(c)) continue;
+    comparados++;
     const ahora = computeServerQuote(c.archivos, c.entrega, normalizeSettings(c.ajustes), c.cupon);
     const dif = mismo(JSON.parse(JSON.stringify(ahora)), antes[i].salida);
     if (dif && distintos++ < 5) check(c.nombre, false, dif);
   }
-  check(`${casos.length} pedidos idénticos (total, líneas, piezas, plazo, cupón)`, distintos === 0, `${distintos} distintos`);
+  check(`${comparados} pedidos idénticos (total, líneas, piezas, plazo, cupón)`, comparados > 250 && distintos === 0, `${distintos} distintos`);
+}
+
+section('multicolor por cama y mano de obra por hora');
+{
+  const s = normalizeSettings({
+    precio_minimo: 0, redondeo: 0, descuentos_cantidad: [], recargo_acabado_pct: {},
+    recargo_multicolor: { base_pct: 0, por_color_extra: 1 },
+    calculadora: { postpro_soportes_eur: 0 }
+  });
+  const llavero = (cantidad: number, porCama: number) => [{
+    nombre: 'llavero.stl', material: 'PLA', cantidad, resistencia: 'estandar', detalle: 'estandar',
+    colores: [{ nombre: 'Negro', hex: '#000000', acabado: null }, { nombre: 'Blanco', hex: '#FFFFFF', acabado: null }],
+    metricas: { estimador: 'capas-v1', peso_g: 8, tiempo_h: 0.3, volumen_cm3: 7, por_cama: porCama, bbox_mm: { x: 60, y: 20, z: 4 } }
+  }];
+  const base = (n: number) => computeServerQuote(llavero(n, n), 'recogida', s).total;
+  const uno = base(1);
+  const s0 = normalizeSettings({ ...s, recargo_multicolor: { base_pct: 0, por_color_extra: 0 } });
+  const sinColor = (n: number, porCama: number) => computeServerQuote(llavero(n, porCama), 'recogida', s0).total;
+  eq('una pieza a 2 colores paga 1 € de cambio de color', uno, sinColor(1, 1) + 1);
+  eq('25 en una cama pagan el cambio una vez, no 25', base(25), sinColor(25, 25) + 1);
+  eq('25 en 3 camas lo pagan 3 veces', computeServerQuote(llavero(25, 10), 'recogida', s).total, sinColor(25, 10) + 3);
+  const sinMano = normalizeSettings({ calculadora: { mano_obra_h: 0 } }).precio_hora;
+  eq('mano_obra_h se suma a la hora sin markup', normalizeSettings({ calculadora: { mano_obra_h: 0.5 } }).precio_hora, sinMano + 0.5);
 }
 
 // ── 2. Navegador = servidor ──────────────────────────────────────────────
