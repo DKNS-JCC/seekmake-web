@@ -248,7 +248,7 @@ class Lienzo {
     if (!ls.length) this.y += alto;
   }
   etiqueta(t: string, alinear: 'left' | 'right' = 'left') {
-    this.texto(t.toUpperCase(), sans(13, 700), 17, { esp: 2, alinear });
+    this.texto(t.toUpperCase(), sans(17, 700), 21, { esp: 2, alinear });
   }
   linea(grosor = 1.5, margen = 7) {
     this.y += margen;
@@ -291,8 +291,9 @@ async function marca(L: Lienzo) {
   const x = M + lado + 14;
   L.y = y0 + 10;
   L.texto('Impresión 3D a medida', sans(21, 700), 25, { x, ancho: ANCHO - M - x, max: 2 });
-  L.texto(`SALAMANCA · ${CONTACTO.telefono}`, sans(13, 700), 17, { x, ancho: ANCHO - M - x, esp: 1.5 });
-  L.texto(CONTACTO.dominio, sans(15, 500), 18, { x, ancho: ANCHO - M - x });
+  L.texto('SALAMANCA', sans(17, 700), 21, { x, ancho: ANCHO - M - x, esp: 2.5 });
+  L.texto(CONTACTO.telefono, sans(18, 600), 21, { x, ancho: ANCHO - M - x });
+  L.texto(CONTACTO.dominio, sans(18, 600), 21, { x, ancho: ANCHO - M - x });
   L.y = Math.max(L.y, y0 + lado) + 4;
 }
 
@@ -313,7 +314,7 @@ function piezasYTotales(L: Lienzo, q: Quote, pzs: Pieza[]) {
   const pagado = Number(q.importe_pagado) || 0;
   for (const l of lineasTicket(q, total, pzs)) {
     L.fila(l.nombre, euros(l.importe), sans(20, 600), mono(19, 600), 24);
-    if (l.detalle) L.texto(l.detalle, sans(16), 20, { max: 2 });
+    if (l.detalle) L.texto(l.detalle, sans(18, 500), 22, { max: 2 });
     L.y += 6;
   }
   L.linea(1.5, 4);
@@ -323,7 +324,7 @@ function piezasYTotales(L: Lienzo, q: Quote, pzs: Pieza[]) {
   ctx.fillText(euros(total), ANCHO - M, L.y);
   ctx.textAlign = 'left';
   L.y += 42;
-  L.fila('Pagado', euros(pagado), sans(19, 500), mono(18), 24);
+  L.fila('Pagado', euros(pagado), sans(20, 500), mono(19, 600), 25);
   L.y += 2;
   // Lo que falta, en negativo.
   ctx.fillRect(M, L.y, UTIL, 34);
@@ -349,19 +350,19 @@ function piezasYTotales(L: Lienzo, q: Quote, pzs: Pieza[]) {
 function entregaYCuidados(L: Lienzo, q: Quote, pzs: Pieza[]) {
   L.etiqueta(q.entrega === 'envio' ? 'Envío' : 'Recogida');
   const listo = q.fecha_prometida ? ` · listo antes del ${diaCorto(q.fecha_prometida).replace(/ /g, ' ')}` : '';
-  L.texto(`${q.entrega === 'envio' ? `A ${q.direccion?.ciudad ?? '—'}` : 'En nuestro taller de Salamanca'}${listo}`, sans(18, 500), 22, { max: 3 });
+  L.texto(`${q.entrega === 'envio' ? `A ${q.direccion?.ciudad ?? '—'}` : 'En nuestro taller de Salamanca'}${listo}`, sans(19, 500), 23, { max: 3 });
   const notas = cuidados([...pzs.map((p) => p.material), q.material]);
   if (!notas.length) return;
   L.linea(1.5, 8);
   L.etiqueta('Cuidados de tu pieza');
-  for (const n of notas) L.texto(`${n.material}: ${n.texto}`, sans(17), 21, { max: 5 });
+  for (const n of notas) L.texto(`${n.material}: ${n.texto}`, sans(18, 500), 22, { max: 5 });
 }
 
 function bloqueCupon(L: Lienzo, c: CuponRow, titulo: string) {
   const { ctx } = L;
   const y0 = L.y;
   L.y += 10;
-  L.texto(titulo.toUpperCase(), sans(14, 700), 18, { alinear: 'center', esp: 2 });
+  L.texto(titulo.toUpperCase(), sans(17, 700), 21, { alinear: 'center', esp: 2 });
   L.y += 2;
   // Valor y código en la misma fila.
   const valor = c.tipo === 'pct' ? `-${c.valor} %` : `-${euros(Number(c.valor))}`;
@@ -391,7 +392,7 @@ function bloqueCupon(L: Lienzo, c: CuponRow, titulo: string) {
     .filter(Boolean)
     .map((t) => t.replace(/ /g, ' '))
     .join(' · ');
-  L.texto(condiciones, sans(15), 19, { alinear: 'center', max: 3, x: M + 14, ancho: UTIL - 28 });
+  L.texto(condiciones, sans(18, 500), 22, { alinear: 'center', max: 3, x: M + 14, ancho: UTIL - 28 });
   L.y += 8;
   // Borde de cupón con muescas a los lados.
   ctx.setLineDash([7, 5]);
@@ -427,9 +428,9 @@ function resena(L: Lienzo, gracias: string) {
   const ancho = ANCHO - M - x;
   L.y = y0 + 4;
   L.texto('¿Qué tal ha ido?', sans(21, 700), 25, { x, ancho });
-  L.texto('Escanea y déjanos tu reseña en Google.', sans(16), 20, { x, ancho, max: 3 });
+  L.texto('Escanea y déjanos tu reseña en Google.', sans(18, 500), 22, { x, ancho, max: 3 });
   L.y += 6;
-  L.texto(gracias, sans(17, 700), 21, { x, ancho, max: 3 });
+  L.texto(gracias, sans(18, 700), 22, { x, ancho, max: 3 });
   L.y = Math.max(L.y, y0 + n * mod) + 8;
 }
 
@@ -467,10 +468,10 @@ export async function ticketPedido(q: Quote, pzs: Pieza[] = [], cupon: CuponRow 
     L.y += 10;
     const h = await silueta(L.ctx, '/ticket/skyline.png', (ANCHO - 300) / 2, L.y);
     L.y += h - 1;
-    L.banda('HECHO EN SALAMANCA', 30, sans(14, 700), 4);
+    L.banda('HECHO EN SALAMANCA', 36, sans(18, 700), 4);
   }
   L.y += 8;
-  L.texto('Documento informativo, no es factura', sans(13), 16, { alinear: 'center' });
+  L.texto('Documento informativo, no es factura', sans(18, 600), 22, { alinear: 'center', max: 2 });
   L.y += 14;
   return L.recortar();
 }
