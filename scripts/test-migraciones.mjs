@@ -1572,6 +1572,27 @@ await check('gasto_filamento: igual que filamentUsageByColor/filamentSpendG/Eur 
   if (previoInv) await upsert('inventory', previoInv); else await client.query(`delete from public.empresa_docs where empresa = '3dcc' and doc = 'inventory'`);
 });
 
+await check('la config de la Calculadora no guarda secretos (Stripe fuera, contraseña de Gmail fuera en 3DCC)', async () => {
+  await comoAdmin();
+  const previo = (await client.query(`select data from public.empresa_docs where empresa = '3dcc' and doc = 'config'`)).rows[0].data;
+  const secretos = { stripe_secret_key: 'x', stripe_success_url: 'x', stripe_cancel_url: 'x', email_app_password: 'x' };
+  for (const empresa of ['3dcc', 'silab3d']) {
+    await client.query(
+      `insert into public.empresa_docs (empresa, doc, data) values ($1, 'config', $2)
+       on conflict (empresa, doc) do update set data = excluded.data`,
+      [empresa, JSON.stringify({ ...previo, global_config: { ...previo.global_config, ...secretos, precio_minimo: 6 } })]
+    );
+  }
+  const gc = async (e) => (await client.query(`select data -> 'global_config' g from public.empresa_docs where empresa = $1 and doc = 'config'`, [e])).rows[0].g;
+  const g3 = await gc('3dcc');
+  const gs = await gc('silab3d');
+  assert(!Object.keys(g3).some((k) => k in secretos), `3DCC conserva: ${Object.keys(g3).filter((k) => k in secretos)}`);
+  assert(Number(g3.precio_minimo) === 6, 'se perdió el resto de global_config');
+  assert(!Object.keys(gs).some((k) => k.startsWith('stripe_')), 'SILAB3D conserva Stripe');
+  assert(gs.email_app_password === 'x', 'a SILAB3D le borró su contraseña de correo (aún la usa)');
+  await client.query(`update public.empresa_docs set data = $1 where empresa = '3dcc' and doc = 'config'`, [previo]);
+});
+
 // ── Cierre ─────────────────────────────────────────────────────────────────
 await client.end();
 pararServidor();

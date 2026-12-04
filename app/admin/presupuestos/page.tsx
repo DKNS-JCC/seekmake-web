@@ -251,8 +251,6 @@ export default function AdminPedidos() {
       payment_method: '',
       payment_history: [],
       notif_history: [],
-      stripe_payment_url: '',
-      stripe_session_id: '',
       material_contabilizado: false,
       repeticiones_error: 0,
       archived: false,
