@@ -353,3 +353,22 @@
     font-size: var(--fs-min); color: var(--accent);
 }
 
+
+/* ── easter egg (Saludo.tsx) ─────────────────────────── */
+.qt-saludo {
+    max-width: min(440px, calc(100vw - 32px));
+    margin: auto; padding: 28px 24px;
+    border: 1px solid var(--border); border-radius: var(--r);
+    background: var(--surface); color: var(--text);
+    text-align: center; line-height: 1.6;
+}
+.qt-saludo::backdrop { background: rgb(0 0 0 / 0.45); }
+.qt-saludo h2 {
+    font-family: var(--font-display), sans-serif;
+    font-size: 30px; line-height: 1.1; margin: 4px 0 12px;
+}
+.qt-saludo p { margin: 0 0 10px; color: var(--muted); }
+.qt-saludo .qt-saludo-emoji { font-size: 40px; margin: 0; }
+.qt-saludo-botones { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.qt-saludo-botones > * { justify-content: center; }
+.qt-saludo .btn-primary svg { color: currentColor; }
