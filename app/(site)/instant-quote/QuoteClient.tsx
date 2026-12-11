@@ -43,6 +43,7 @@ import { ListaPiezas } from './ListaPiezas';
 import { ConfigPieza } from './ConfigPieza';
 import { Entrega, Resumen } from './Resumen';
 import { Pedir } from './Pedir';
+import { Saludo } from './Saludo';
 import { piezaSeparada } from './solicitud';
 
 export function QuoteClient({
@@ -197,6 +198,7 @@ export function QuoteClient({
           <p className="qt-hero-desc">Sube tu archivo 3D y te decimos el precio al momento. Sin registros.</p>
         )}
       </section>
+      <Saludo piezas={piezas} />
 
       <div className="container-3dcc qt-main">
         <Visor

@@ -10,11 +10,12 @@ import { euros } from '@/lib/recibo/types';
 // Everything comes from the anonymous quote_events plus the tasador-miniaturas
 // bucket (<session>/<huella>.jpg, 30 days).
 
-type Pieza = { huella: string; volumen?: number; bbox?: number[] };
+type Pieza = { huella: string; sesiones: string[]; volumen?: number; bbox?: number[] };
 type Linea = { h: string; mat: string; n: number; g: number; t: number; eur: number };
 type Visita = {
   sesion: string;
   inicio: number;
+  visitas: number;
   intentos: number;
   piezas: Pieza[];
   precio: { total: number; entrega?: string; detalle: Linea[] } | null;
@@ -31,12 +32,44 @@ function hace(ms: number): string {
   return `hace ${d} día${d === 1 ? '' : 's'}`;
 }
 
+/**
+ * One person, many visits: visits that uploaded the same piece (same huella)
+ * are the same visitor. Returns each session's representative session, so the
+ * stats count people and not tabs. Someone quoting the same 10 files 36 times
+ * counts once.
+ * ponytail: one shared piece is enough; two strangers uploading the same public
+ * file would merge. Ask for 2 shared pieces if that ever shows up.
+ */
+export function unirVisitas(eventos: QuoteEvento[]): (sesion: string) => string {
+  const padre = new Map<string, string>();
+  const raiz = (s: string): string => {
+    while (padre.has(s)) s = padre.get(s)!;
+    return s;
+  };
+  const primera = new Map<string, string>();
+  for (const e of eventos) {
+    const h = e.evento === 'pieza_anadida' && e.session_id ? String(e.payload?.huella ?? '') : '';
+    if (!h) continue;
+    const otra = primera.get(h);
+    if (!otra) {
+      primera.set(h, e.session_id);
+      continue;
+    }
+    const a = raiz(otra);
+    const b = raiz(e.session_id);
+    if (a !== b) padre.set(b, a);
+  }
+  return raiz;
+}
+
 export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: number }) {
   const { visitas, sesionesPorHuella } = useMemo(() => {
+    const visitante = unirVisitas(eventos);
     const por = new Map<string, QuoteEvento[]>();
     for (const e of eventos) {
       if (!e.session_id) continue;
-      (por.get(e.session_id) ?? por.set(e.session_id, []).get(e.session_id)!).push(e);
+      const v = visitante(e.session_id);
+      (por.get(v) ?? por.set(v, []).get(v)!).push(e);
     }
     const sesionesPorHuella = new Map<string, Set<string>>();
     const visitas: Visita[] = [];
@@ -47,13 +80,17 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
         const h = String(e.payload?.huella ?? '');
         if (h) (sesionesPorHuella.get(h) ?? sesionesPorHuella.set(h, new Set()).get(h)!).add(sesion);
       }
-      const inicio = new Date(evs[0].created_at).getTime();
+      // A returning visitor shows when they were last seen.
+      const inicio = new Date(evs[evs.length - 1].created_at).getTime();
       if (!subidas.length || inicio < desde || evs.some((e) => e.evento === 'solicitud_enviada')) continue;
       const piezas = new Map<string, Pieza>();
       subidas.forEach((e, i) => {
         const h = String(e.payload?.huella ?? `sin-huella-${i}`);
+        const antes = piezas.get(h)?.sesiones ?? [];
         piezas.set(h, {
           huella: h,
+          // Its picture lives under the visit where it was on screen.
+          sesiones: antes.includes(e.session_id) ? antes : [...antes, e.session_id],
           volumen: Number(e.payload?.volumen_cm3) || undefined,
           bbox: Array.isArray(e.payload?.bbox_mm) ? (e.payload.bbox_mm as number[]) : undefined
         });
@@ -63,6 +100,7 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
       visitas.push({
         sesion,
         inicio,
+        visitas: new Set(evs.map((e) => e.session_id)).size,
         intentos: subidas.length,
         piezas: [...piezas.values()],
         precio: p && typeof p.total === 'number' ? { ...p, detalle: Array.isArray(p.detalle) ? p.detalle : [] } : null,
@@ -77,7 +115,7 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
   const [fotos, setFotos] = useState<Record<string, string>>({});
   useEffect(() => {
     const paths = visitas.flatMap((v) =>
-      v.piezas.filter((p) => !p.huella.startsWith('sin-huella')).map((p) => `${v.sesion}/${p.huella}.jpg`)
+      v.piezas.filter((p) => !p.huella.startsWith('sin-huella')).flatMap((p) => p.sesiones.map((s) => `${s}/${p.huella}.jpg`))
     );
     if (!paths.length) return;
     createClient()
@@ -100,6 +138,7 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
         <li key={v.sesion} className="ab-visita">
           <div className="ab-cab">
             <span>{hace(v.inicio)}</span>
+            {v.visitas > 1 && <span className="ab-tag">Ha vuelto · {v.visitas} visitas</span>}
             <span>
               {v.intentos} {v.intentos === 1 ? 'subida' : 'subidas'}
               {v.piezas.length !== v.intentos && ` · ${v.piezas.length} ${v.piezas.length === 1 ? 'pieza distinta' : 'piezas distintas'}`}
@@ -113,7 +152,7 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
             {v.piezas.map((p) => {
               const linea = v.precio?.detalle.find((l) => l.h === p.huella);
               const otras = (sesionesPorHuella.get(p.huella)?.size ?? 1) - 1;
-              const foto = fotos[`${v.sesion}/${p.huella}.jpg`];
+              const foto = p.sesiones.map((s) => fotos[`${s}/${p.huella}.jpg`]).find(Boolean);
               return (
                 <li key={p.huella} className="ab-pieza">
                   {foto ? (
@@ -139,7 +178,7 @@ export function Abandonos({ eventos, desde }: { eventos: QuoteEvento[]; desde: n
                     )}
                     {otras > 0 && (
                       <span className="ab-tag">
-                        También en {otras} {otras === 1 ? 'visita más' : 'visitas más'}
+                        También la subió {otras === 1 ? 'otra persona' : `${otras} personas más`}
                       </span>
                     )}
                   </span>

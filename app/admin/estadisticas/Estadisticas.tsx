@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import type { Cobro, Quote, QuoteEstado, QuoteEvento, Recibo } from '@/lib/types';
 import { AdminCabecera } from '../_components/AdminNav';
 import { ErrorBanner } from '../_components/ErrorBanner';
-import { Abandonos } from './Abandonos';
+import { Abandonos, unirVisitas } from './Abandonos';
 import { PanelDinero, PanelPedidos, Tarjeta, useDinero, type FilaPedido } from './Dinero';
 import { Pestanas } from '../_components/Pestanas';
 import { Bar, Cifra } from './Bar';
@@ -94,9 +94,13 @@ export function Estadisticas({ quotes, eventos, filas, cobros, recibos, error }:
       });
     }
 
-    // Funnel from anonymous events (selected period), per session so a
-    // double submit or several PDFs don't inflate the rates.
-    const ev = eventos.filter((e) => new Date(e.created_at).getTime() >= desde);
+    // Funnel from anonymous events (selected period), per visitor so a
+    // double submit, several PDFs or someone coming back 30 times with the
+    // same pieces don't inflate the rates.
+    const visitante = unirVisitas(eventos);
+    const ev = eventos
+      .filter((e) => new Date(e.created_at).getTime() >= desde)
+      .map((e) => (e.session_id ? { ...e, session_id: visitante(e.session_id) } : e));
     const sesiones = (tipo: QuoteEvento['evento']) =>
       new Set(ev.filter((e) => e.evento === tipo && e.session_id).map((e) => e.session_id));
     const conPieza = sesiones('pieza_anadida');
@@ -322,6 +326,7 @@ export function Estadisticas({ quotes, eventos, filas, cobros, recibos, error }:
               )}
             </div>
             <p className="est-nota">
+              Cada persona cuenta una vez: las visitas que suben la misma pieza son el mismo visitante.
               Las visitas no incluyen tus sesiones: el navegador que entra al admin (o abre la web con
               ?no-rastrear=1) no cuenta. «sol.» = cuántas de esas visitas acabaron en solicitud.
             </p>
@@ -332,9 +337,9 @@ export function Estadisticas({ quotes, eventos, filas, cobros, recibos, error }:
           <section className="adm-card">
             <h2 className="adm-card-titulo">Se fueron sin pedir</h2>
             <p style={{ fontSize: 12, color: 'var(--muted)', margin: '-4px 0 12px' }}>
-              Cada visita anónima que subió algo y no envió la solicitud: qué subió, cuántas veces y el
-              último precio que vio. «También en otras visitas» es la misma pieza subida otro día o por
-              otra persona. Las miniaturas se borran a los 30 días.
+              Cada visitante anónimo que subió algo y no envió la solicitud: qué subió, cuántas veces y el
+              último precio que vio. Si vuelve otro día con la misma pieza, sus visitas se juntan en una
+              («Ha vuelto»). «También la subió otra persona» es la misma pieza en otro visitante. Las miniaturas se borran a los 30 días.
             </p>
             <Abandonos eventos={eventos} desde={desde} />
           </section>
