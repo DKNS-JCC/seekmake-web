@@ -201,7 +201,7 @@ export function ContactForm() {
       const supabase = createClient();
       const { data, error } = await supabase.functions.invoke(
         'send-contact-email',
-        { body: { ...draft, archivos } }
+        { body: { ...draft, archivos, pagina: window.location.pathname } }
       );
 
       if (error) {

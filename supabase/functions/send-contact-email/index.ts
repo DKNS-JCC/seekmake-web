@@ -1,8 +1,11 @@
 // Supabase Edge Function: send-contact-email
 //
 // Receives a contact-form submission from the public website, validates it,
-// and forwards it to the admin's inbox via Gmail SMTP using an app password.
-// Nothing is persisted — the data only lives in the recipient mailbox.
+// stores it in `mensajes_contacto` (the panel's «Mensajes» inbox) and forwards
+// it to the admin's inbox via Gmail SMTP using an app password. The visitor
+// only sees an error when BOTH fail: with either one the message reached us.
+//
+// SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 //
 // ── Required Supabase secrets (`supabase secrets set ...`) ──
 //   GMAIL_USER             your Gmail address, e.g. impresion3dslmc@gmail.com
@@ -20,6 +23,7 @@
 // @ts-nocheck — Deno target.
 // deno-lint-ignore-file no-explicit-any
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // Origins explicitly allowed in production. Comma-separated env var, e.g.
 // "https://www.impresion3dcc.com,https://impresion3dcc.com"
@@ -135,6 +139,9 @@ Deno.serve(async (req: Request) => {
   const tipo     = String(body?.tipo     ?? 'Consulta').trim();
   const mensaje  = String(body?.mensaje  ?? '').trim();
   const hp       = String(body?.website  ?? '').trim();   // honeypot
+  // Página desde la que escribe: solo una ruta de la web, nunca una URL.
+  const rutaWeb  = String(body?.pagina   ?? '').trim().slice(0, 200);
+  const pagina   = /^\/(?!\/)/.test(rutaWeb) ? rutaWeb : '';
 
   // Attachments uploaded to the contact-uploads bucket BEFORE submit.
   // We only accept URLs whose host matches our Supabase project to prevent
@@ -181,28 +188,20 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // ── Config ──
-  const gmailUser = Deno.env.get('GMAIL_USER')?.trim();
-  // Gmail's UI shows the app password with spaces — accept that gracefully.
-  const gmailPass = Deno.env.get('GMAIL_APP_PASSWORD')?.replace(/\s+/g, '');
-  const recipient = Deno.env.get('CONTACT_RECIPIENT')?.trim() ?? gmailUser;
-  // The visitor sees the error: the config details only go to the logs.
-  if (!gmailUser || !gmailPass || !recipient || gmailPass.length !== 16) {
-    console.error(
-      'send-contact-email mal configurado: revisa GMAIL_USER / CONTACT_RECIPIENT y que GMAIL_APP_PASSWORD tenga 16 caracteres.'
-    );
-    return json({ error: 'No hemos podido enviar tu mensaje. Escríbenos por WhatsApp o a info@impresion3dcc.com.' }, 500, allowedOrigin);
-  }
-
-  // ── Send ──
-  const client = new SMTPClient({
-    connection: {
-      hostname: 'smtp.gmail.com',
-      port: 465,
-      tls: true,
-      auth: { username: gmailUser, password: gmailPass }
-    }
-  });
+  // ── Store first: the email is only the notice ──
+  const db = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  );
+  const { data: guardado, error: dbErr } = await db
+    .from('mensajes_contacto')
+    .insert({ nombre, email, telefono, tipo, mensaje, archivos, pagina, sospechoso })
+    .select('id')
+    .single();
+  if (dbErr) console.error('mensajes_contacto insert failed:', dbErr.message);
+  const enlacePanel = guardado?.id
+    ? `${PROD_ALLOWED[0] ?? 'https://www.impresion3dcc.com'}/admin/mensajes/?abrir=${guardado.id}`
+    : '';
 
   const subject = asciiHeader(`${sospechoso ? "[spam?] " : ""}[Web 3DCC] ${tipo} — ${nombre}`);
 
@@ -221,12 +220,13 @@ Nombre:    ${nombre}
 Email:     ${email}
 Teléfono:  ${telefono || '(no facilitado)'}
 Tipo:      ${tipo}
+Página:    ${pagina || '(desconocida)'}
 
 Mensaje:
 ${mensaje}${attachmentsText}
 
 ──────────────────────────────────────
-Origen IP: ${ip}
+${enlacePanel ? `Abrir en el panel: ${enlacePanel}\n` : ''}Origen IP: ${ip}
 Fecha:     ${new Date().toISOString()}
 `.trim();
 
@@ -254,34 +254,63 @@ Fecha:     ${new Date().toISOString()}
     <tr><td style="padding:6px 12px 6px 0;color:#666;">Email</td><td><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td></tr>
     <tr><td style="padding:6px 12px 6px 0;color:#666;">Teléfono</td><td>${telefono ? `<a href="tel:${escapeHtml(telefono)}">${escapeHtml(telefono)}</a>` : '<em style="color:#999">no facilitado</em>'}</td></tr>
     <tr><td style="padding:6px 12px 6px 0;color:#666;">Tipo</td><td>${escapeHtml(tipo)}</td></tr>
+    <tr><td style="padding:6px 12px 6px 0;color:#666;">Página</td><td>${pagina ? escapeHtml(pagina) : '<em style="color:#999">desconocida</em>'}</td></tr>
   </table>
   <h3 style="margin:24px 0 8px 0;font-size:14px;color:#666;text-transform:uppercase;letter-spacing:0.1em;">Mensaje</h3>
   <div style="background:#f5f5f5;padding:16px 20px;border-radius:6px;white-space:pre-wrap;line-height:1.6;">${escapeHtml(mensaje)}</div>
   ${attachmentsHtml}
+  ${enlacePanel ? `<p style="margin:24px 0 0 0;"><a href="${escapeHtml(enlacePanel)}" style="color:#0EA5E9;font-weight:600;">Abrir en el panel</a></p>` : ''}
   <p style="margin:24px 0 0 0;font-size:11px;color:#999;font-family:monospace;">
     IP ${ip} · ${new Date().toISOString()}
   </p>
 </div>
 `.trim();
 
-  try {
-    await client.send({
-      from: `3DCC Web <${gmailUser}>`,
-      to: recipient,
-      replyTo: `${asciiHeader(nombre)} <${email}>`,   // reply directly to the user
-      subject,
-      content: text,
-      html
+  // ── Send ──
+  const gmailUser = Deno.env.get('GMAIL_USER')?.trim();
+  // Gmail's UI shows the app password with spaces — accept that gracefully.
+  const gmailPass = Deno.env.get('GMAIL_APP_PASSWORD')?.replace(/\s+/g, '');
+  const recipient = Deno.env.get('CONTACT_RECIPIENT')?.trim() ?? gmailUser;
+  let enviado = false;
+  if (!gmailUser || !gmailPass || !recipient || gmailPass.length !== 16) {
+    console.error(
+      'send-contact-email mal configurado: revisa GMAIL_USER / CONTACT_RECIPIENT y que GMAIL_APP_PASSWORD tenga 16 caracteres.'
+    );
+  } else {
+    const client = new SMTPClient({
+      connection: {
+        hostname: 'smtp.gmail.com',
+        port: 465,
+        tls: true,
+        auth: { username: gmailUser, password: gmailPass }
+      }
     });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    // Console logs show up in Supabase Dashboard → Edge Functions → Logs.
-    console.error('SMTP send failed:', msg, err);
-
-    return json({ error: 'No hemos podido enviar tu mensaje. Escríbenos por WhatsApp o a info@impresion3dcc.com.' }, 502, allowedOrigin);
-  } finally {
-    try { await client.close(); } catch { /* ignore */ }
+    try {
+      await client.send({
+        from: `3DCC Web <${gmailUser}>`,
+        to: recipient,
+        replyTo: `${asciiHeader(nombre)} <${email}>`,   // reply directly to the user
+        subject,
+        content: text,
+        html
+      });
+      enviado = true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // Console logs show up in Supabase Dashboard → Edge Functions → Logs.
+      console.error('SMTP send failed:', msg, err);
+    } finally {
+      try { await client.close(); } catch { /* ignore */ }
+    }
   }
 
+  if (guardado?.id && enviado) {
+    const { error } = await db.from('mensajes_contacto').update({ correo_enviado: true }).eq('id', guardado.id);
+    if (error) console.error('mensajes_contacto update failed:', error.message);
+  }
+
+  if (!guardado?.id && !enviado) {
+    return json({ error: 'No hemos podido enviar tu mensaje. Escríbenos por WhatsApp o a info@impresion3dcc.com.' }, 502, allowedOrigin);
+  }
   return json({ ok: true, message: '¡Gracias! Te responderemos en breve.' }, 200, allowedOrigin);
 });

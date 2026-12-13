@@ -15,6 +15,12 @@
 .enc-gris { font-size: 12px; color: var(--muted); }
 .enc-nota { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
 .enc-nota::before { content: 'ⓘ '; }
+/* Texto del mensaje de contacto (?mensaje=) */
+.enc-mensaje {
+    max-height: 180px; overflow-y: auto; margin-bottom: 14px; padding: 10px 12px;
+    background: var(--bg); border-left: 3px solid var(--accent);
+    font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .enc-etq {
     display: inline-block; padding: 1px 6px;
     border: 1px solid var(--border-h); border-radius: var(--r);

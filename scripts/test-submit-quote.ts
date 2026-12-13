@@ -143,6 +143,48 @@ console.log('\nsend-contact-email');
 resetMail();
 r = await llamar(contacto, { nombre: 'Ana', email: 'ana@cliente.es', mensaje: 'Hola, quiero una pieza', website: 'autocompletado' });
 check('honeypot relleno: el mensaje llega igual, marcado [spam?]', r.status === 200 && enviados.some((m) => asunto(m).includes('[spam?]')), JSON.stringify(r.json));
+check('honeypot relleno: en el panel queda como sospechoso', estado.tablas.mensajes_contacto?.at(-1)?.sospechoso === true);
+
+const consulta = {
+  nombre: 'Ana', email: 'ana@cliente.es', telefono: '600 123 456', tipo: 'Otro', mensaje: 'Hola, quiero una pieza',
+  pagina: '/servicios/grupos/',
+  archivos: [
+    { nombre: 'a.stl', url: 'https://test.supabase.co/storage/v1/object/public/contact-uploads/contact/a.stl', tamano: 10 },
+    { nombre: 'malo.exe', url: 'https://otro.sitio/contact-uploads/malo.exe', tamano: 10 }
+  ]
+};
+const mensajes = () => estado.tablas.mensajes_contacto ?? [];
+
+preparar();
+r = await llamar(contacto, consulta);
+check('mensaje normal: se guarda y sale el correo', r.status === 200 && mensajes().length === 1 && mensajes()[0].correo_enviado === true && enviados.length === 1, JSON.stringify(r.json));
+check('mensaje normal: guarda la página y solo los archivos nuestros', mensajes()[0].pagina === '/servicios/grupos/' && mensajes()[0].archivos.length === 1);
+check('mensaje normal: la IP no se guarda', !JSON.stringify(mensajes()[0]).includes('10.0.0.'));
+check('mensaje normal: el correo enlaza al panel', cuerpo(alTaller()).includes(`/admin/mensajes/?abrir=${mensajes()[0].id}`));
+
+preparar();
+await llamar(contacto, { ...consulta, pagina: 'https://otro.sitio/' });
+check('una página que no es ruta de la web se ignora', mensajes()[0].pagina === '');
+
+preparar();
+resetMail(true);
+r = await llamar(contacto, consulta);
+check('SMTP caído: el mensaje queda en el panel, marcado sin correo', r.status === 200 && mensajes().length === 1 && !mensajes()[0].correo_enviado, JSON.stringify(r.json));
+
+preparar();
+estado.fallarInsert = true;
+r = await llamar(contacto, consulta);
+check('base de datos caída: el correo sale igual, sin enlace al panel', r.status === 200 && enviados.length === 1 && !cuerpo(alTaller()).includes('/admin/mensajes'), JSON.stringify(r.json));
+
+preparar();
+resetMail(true);
+estado.fallarInsert = true;
+r = await llamar(contacto, consulta);
+check('caídos los dos: error, nunca un «gracias»', r.status === 502 && !r.json.ok && !!r.json.error, JSON.stringify(r.json));
+
+preparar();
+r = await llamar(contacto, { ...consulta, mensaje: 'corto' });
+check('mensaje no válido: ni se guarda ni se envía', r.status === 400 && mensajes().length === 0 && enviados.length === 0);
 
 console.log(fallos ? `\n\x1b[31m${fallos} fallo(s)\x1b[0m` : '\n\x1b[32mTodo OK\x1b[0m');
 if (fallos) Deno.exit(1);

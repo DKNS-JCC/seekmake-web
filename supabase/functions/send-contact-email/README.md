@@ -1,8 +1,17 @@
 # send-contact-email
 
-Edge Function que recibe el formulario de `/contacto` y lo reenvía a tu Gmail
-vía SMTP con una contraseña de aplicación. **No persiste nada** — los datos
-viven únicamente en el buzón destinatario.
+Edge Function que recibe el formulario de `/contacto` (y el de las páginas de
+servicios). Hace dos cosas, en este orden:
+
+1. **Guarda el mensaje** en `mensajes_contacto`, que es la bandeja
+   `/admin/mensajes` del panel (migración `20261214000000_mensajes_contacto.sql`).
+   Se borra solo a los 12 meses. La IP no se guarda.
+2. **Te avisa por correo** vía Gmail SMTP con una contraseña de aplicación, con
+   un enlace para abrirlo en el panel. Responder a ese correo le llega al
+   visitante (Reply-To).
+
+Si una de las dos falla, la otra basta: el visitante solo ve un error cuando
+fallan ambas. Un mensaje cuyo correo no salió lleva un aviso en el panel.
 
 ## Setup (5 minutos)
 
@@ -64,7 +73,7 @@ debería llegarte el email.
 
 La función incluye tres capas:
 
-1. **Honeypot** — campo `website` invisible en el form. Si un bot lo rellena, devolvemos OK silenciosamente sin enviar nada.
+1. **Honeypot** — campo `website` invisible en el form. Nunca descarta un mensaje (el autocompletado lo rellena a personas reales): lo marca `[spam?]` en el correo y lo deja aparte, en «¿Spam?», en el panel.
 2. **Validación** — email correcto, mensaje entre 10 y 5000 caracteres.
 3. **Rate limit** — máximo 5 envíos por IP por hora (en memoria, suficiente para tráfico normal).
 

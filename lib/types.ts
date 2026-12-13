@@ -265,6 +265,22 @@ export type CampanaRow = {
 export type CampanaEnvio = { campana_id: string; email: string; ok: boolean; error: string | null; created_at: string };
 export type EmailBaja = { email: string; created_at: string };
 
+/** Formulario de contacto (/admin/mensajes). Lo inserta send-contact-email. */
+export type MensajeContacto = {
+  id: string;
+  nombre: string;
+  email: string;
+  telefono: string;
+  tipo: string;
+  mensaje: string;
+  archivos: { nombre: string; url: string; tamano: number }[];
+  pagina: string;
+  sospechoso: boolean;
+  correo_enviado: boolean;
+  contestado_at: string | null;
+  created_at: string;
+};
+
 /** Discount code of the tasador (admin-only table; see validar_cupon). */
 export type CuponRow = {
   codigo: string;
@@ -593,6 +609,12 @@ export type Database = {
       // Read-only from the browser: campana-enviar / campana-baja write them.
       campana_envios: { Row: CampanaEnvio; Insert: never; Update: never; Relationships: [] };
       email_bajas: { Row: EmailBaja; Insert: never; Update: never; Relationships: [] };
+      mensajes_contacto: {
+        Row: MensajeContacto;
+        Insert: never;
+        Update: Partial<Pick<MensajeContacto, 'contestado_at' | 'sospechoso'>>;
+        Relationships: [];
+      };
       cobros: {
         Row: Cobro;
         // Solo lectura desde el navegador: se escribe con registrar_cobro /

@@ -44,7 +44,8 @@ export function whatsappUrl(mensaje?: string): string {
 
 /** WhatsApp deep link to an arbitrary number (admin contacting a customer). */
 export function whatsappTo(telefono: string, mensaje?: string): string {
-  const digits = telefono.replace(/\D/g, '');
+  // wa.me necesita el prefijo: a un móvil español suelto se le pone el 34.
+  const digits = telefono.replace(/\D/g, '').replace(/^(?=[67]\d{8}$)/, '34');
   const base = `https://wa.me/${digits}`;
   return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
 }
