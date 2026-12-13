@@ -85,6 +85,37 @@ export function piezas(q: Pick<Quote, 'archivos' | 'descripcion'>): string {
   return archivos || q.descripcion?.trim() || '—';
 }
 
+/** Nombre de archivo → nombre legible: sin extensión, sin «obj_2_» ni «(1)», guiones bajos y «+» a espacios. */
+export function nombrePieza(archivo: string): string {
+  const limpio = archivo
+    .replace(/\.(stl|3mf|obj|step|stp)$/i, '')
+    .replace(/^obj_\d+_/i, '')
+    .replace(/\s*\(\d+\)$/, '')
+    .replace(/[_+]+/g, ' ')
+    .trim();
+  return limpio || archivo;
+}
+
+/**
+ * Título del pedido en el panel: la pieza, que es lo que se imprime (el cliente
+ * va debajo). Una descripción escrita en el encargo gana a los nombres de
+ * archivo; `encargo` es la del pedido de taller, donde quedan las de la web.
+ */
+export function titulo(
+  q: Pick<Quote, 'archivos' | 'descripcion'> & { cantidad?: number },
+  encargo?: string
+): string {
+  const con = (nombre: string, n = 1) => (n > 1 ? `${nombre} ×${n}` : nombre);
+  const archivos = q.archivos ?? [];
+  // «Q-2026-0050 · a.stl, b.stl» es la descripción automática de las solicitudes web.
+  const escrito = (q.descripcion?.trim() || encargo?.trim() || '').replace(/^Q-\S+ · /, '');
+  if (archivos.length && (!escrito || archivos.some((a) => escrito.includes(a.nombre)))) {
+    return archivos.map((a) => con(nombrePieza(a.nombre), a.cantidad)).join(', ');
+  }
+  const limpio = escrito.split(', ').map((p) => (/\.(stl|3mf|obj|step|stp)$/i.test(p) ? nombrePieza(p) : p)).join(', ');
+  return con(limpio || 'Sin descripción', q.cantidad);
+}
+
 export function fechaCorta(iso: string): string {
   return new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 }

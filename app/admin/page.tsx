@@ -9,14 +9,15 @@ import { useAdminAuth, AccesoDenegado } from './_components/useAdminAuth';
 import { AdminCabecera } from './_components/AdminNav';
 import { ErrorBanner } from './_components/ErrorBanner';
 import { hoyMadrid, senalPendiente } from '@/lib/quote/pricing';
-import { plazoDe } from './presupuestos/estados';
+import { plazoDe, titulo as tituloPedido } from './presupuestos/estados';
 
 // "Hoy": what needs doing, oldest first. Each row opens the quote.
 type Fila = Pick<
   Quote,
   'id' | 'codigo' | 'nombre' | 'estado' | 'pago' | 'entrega' | 'precio_total' | 'precio_final' |
-  'importe_pagado' | 'created_at' | 'updated_at' | 'valido_hasta' | 'fecha_prometida' | 'urgente'
->;
+  'importe_pagado' | 'created_at' | 'updated_at' | 'valido_hasta' | 'fecha_prometida' | 'urgente' |
+  'archivos' | 'descripcion' | 'cantidad'
+> & { orders: { descripcion: string | null }[] };
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -62,8 +63,8 @@ function Grupo({
             <li key={q.id}>
               <Link href={enlace ? enlace(q) : `/admin/presupuestos?abrir=${encodeURIComponent(q.codigo)}`} className="hoy-fila">
                 <span className="hoy-fila-txt">
-                  <strong>{q.nombre}</strong>
-                  <span>{q.codigo} · {detalle(q)}</span>
+                  <strong>{tituloPedido(q, q.orders[0]?.descripcion ?? '')}</strong>
+                  <span>{[detalle(q), q.nombre].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="adm-num">{euros(q.precio_final ?? q.precio_total)}</span>
               </Link>
@@ -85,13 +86,13 @@ export default function AdminHoy() {
     if (!authed) return;
     supabase()
       .from('quotes')
-      .select('id, codigo, nombre, estado, pago, entrega, precio_total, precio_final, importe_pagado, created_at, updated_at, valido_hasta, fecha_prometida, urgente')
+      .select('id, codigo, nombre, estado, pago, entrega, precio_total, precio_final, importe_pagado, created_at, updated_at, valido_hasta, fecha_prometida, urgente, archivos, descripcion, cantidad, orders(descripcion:data->>descripcion)')
       .eq('archivado', false)
       .in('estado', ['nuevo', 'revisado', 'aceptado', 'imprimiendo', 'listo'])
       .order('created_at', { ascending: true })
       .then(({ data, error: err }) => {
         if (err) setError(mensajeDeError(err, 'No se pudieron cargar los pedidos'));
-        setFilas((data as Fila[]) ?? []);
+        setFilas((data as unknown as Fila[]) ?? []);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed]);
