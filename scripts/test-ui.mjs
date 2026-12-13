@@ -315,6 +315,20 @@ await check('estados: filtros, siguiente paso y plazo escrito (no solo color)', 
   assert(est.plazoDe(q('aceptado', {}), hoy).texto === '—', 'sin fecha');
 });
 
+await check('titulo: manda la pieza, con unidades y sin nombres de archivo en bruto', async () => {
+  const eq = (got, exp) => assert(got === exp, `esperaba «${exp}», salió «${got}»`);
+  const a = (nombre, cantidad = 1) => ({ nombre, cantidad });
+  eq(est.titulo({ archivos: null, descripcion: 'Busto Skinner', cantidad: 1 }), 'Busto Skinner');
+  eq(est.titulo({ archivos: [], descripcion: 'Llaveros', cantidad: 100 }), 'Llaveros ×100');
+  const web = { archivos: [a('obj_2_Soporte_movil (1).stl'), a('Dark+Knight.3mf', 2)], descripcion: '', cantidad: 3 };
+  eq(est.titulo(web, 'Q-2026-0049 · obj_2_Soporte_movil (1).stl, Dark+Knight.3mf'), 'Soporte movil, Dark Knight ×2');
+  eq(est.titulo({ ...web, cantidad: 1 }, 'Soporte caravana'), 'Soporte caravana');
+  // Duplicado de una solicitud web: sin archivos, con la descripción automática.
+  eq(est.titulo({ archivos: [], descripcion: 'Q-2026-0050 · Loop.stl, Mount 2.stl', cantidad: 1 }), 'Loop, Mount 2');
+  eq(est.titulo({ archivos: [], descripcion: 'Excavadora + Camion', cantidad: 1 }), 'Excavadora + Camion');
+  eq(est.titulo({ archivos: [], descripcion: '', cantidad: 1 }), 'Sin descripción');
+});
+
 await check('Ficha: cabecera con el siguiente paso, cuatro pestañas y señal pendiente', async () => {
   const quote = {
     id: 'q1', codigo: 'Q-2026-0142', estado: 'imprimiendo', nombre: 'Ana García', email: 'ana@example.com',

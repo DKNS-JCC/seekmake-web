@@ -23,7 +23,7 @@ import { useConfirm } from '../_components/useConfirm';
 import { Ficha } from './Ficha';
 import {
   AVISABLES, ESTADO_COLOR, ESTADO_LABEL, FILTROS, PAGO_LABEL, siguientePaso,
-  coincideFiltro, fechaCorta, piezas, plazoDe, type Filtro
+  coincideFiltro, plazoDe, titulo, type Filtro
 } from './estados';
 import { contabilizarMaterial, nuevoId, type PedidoRow } from './orden';
 
@@ -101,6 +101,8 @@ export default function AdminPedidos() {
     };
   }, []);
 
+  const tituloDe = useCallback((q: Quote) => titulo(q, pedidos.get(q.id)?.data.descripcion), [pedidos]);
+
   const visibles = useMemo(() => {
     const qq = query.trim().toLowerCase();
     const lista = quotes.filter(
@@ -108,18 +110,18 @@ export default function AdminPedidos() {
         !ocultos.has(q.id) &&
         coincideFiltro(q, filtro) &&
         (!qq ||
-          q.codigo.toLowerCase().includes(qq) ||
-          q.nombre.toLowerCase().includes(qq) ||
-          q.email.toLowerCase().includes(qq) ||
-          piezas(q).toLowerCase().includes(qq))
+          [tituloDe(q), q.nombre, q.email, q.codigo, ...(q.archivos ?? []).map((a) => a.nombre)]
+            .some((t) => t.toLowerCase().includes(qq)))
     );
     return lista.sort((a, b) => {
       if (orden === 'importe') return importe(b) - importe(a);
       if (orden === 'recientes') return a.created_at < b.created_at ? 1 : -1;
+      // Lo impreso («Listo») baja al final: arriba, lo que queda por hacer.
       // Tope más cercano primero; sin fecha, al final y por antigüedad.
-      return (a.fecha_prometida ?? '9999').localeCompare(b.fecha_prometida ?? '9999') || (a.created_at < b.created_at ? 1 : -1);
+      return Number(a.estado === 'listo') - Number(b.estado === 'listo') ||
+        (a.fecha_prometida ?? '9999').localeCompare(b.fecha_prometida ?? '9999') || (a.created_at < b.created_at ? 1 : -1);
     });
-  }, [quotes, ocultos, filtro, query, orden]);
+  }, [quotes, tituloDe, ocultos, filtro, query, orden]);
 
   const cuentas = useMemo(() => {
     const c = {} as Record<Filtro, number>;
@@ -173,7 +175,7 @@ export default function AdminPedidos() {
       setError(mensajeDeError(err, 'No se pudo cambiar el estado'));
       return;
     }
-    const partes = [`${q.codigo}: ${ESTADO_LABEL[a]}.`];
+    const partes = [`${tituloDe(q)}: ${ESTADO_LABEL[a]}.`];
     if (a === 'aceptado') {
       try {
         const m = await contabilizarMaterial(supabase(), q.id);
@@ -220,7 +222,7 @@ export default function AdminPedidos() {
       setQuotes((prev) => prev.filter((x) => x.id !== q.id));
     }, 6000);
     pendientes.current.set(q.id, t);
-    avisar(`${q.codigo} eliminado.`, {
+    avisar(`${tituloDe(q)}: eliminado.`, {
       label: 'Deshacer',
       run: () => {
         clearTimeout(pendientes.current.get(q.id));
@@ -314,7 +316,7 @@ export default function AdminPedidos() {
           aria-label="Buscar pedidos"
           spellCheck={false}
           autoComplete="off"
-          placeholder="Buscar por código, cliente o descripción…"
+          placeholder="Buscar por pieza, cliente o código…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -367,8 +369,7 @@ export default function AdminPedidos() {
         <table className="adm-tabla pq-lista">
           <thead>
             <tr>
-              <th>Código</th>
-              <th>Cliente y encargo</th>
+              <th>Encargo</th>
               <th>Tope</th>
               <th style={{ textAlign: 'right' }}>Total</th>
               <th>Cobro</th>
@@ -381,19 +382,19 @@ export default function AdminPedidos() {
               return (
                 <tr
                   key={q.id}
-                  {...activableRow(() => { setPestana('resumen'); setAbierta(q.codigo); }, `Abrir el pedido ${q.codigo}`)}
+                  {...activableRow(() => { setPestana('resumen'); setAbierta(q.codigo); }, `Abrir el pedido ${tituloDe(q)}`)}
                 >
-                  <td className="pq-codigo">{q.codigo}</td>
-                  <td className="adm-sin-etiqueta pq-cliente">
-                    <strong>{q.nombre}</strong>
+                  <td className="adm-sin-etiqueta pq-encargo">
+                    <strong title={tituloDe(q)}>{tituloDe(q)}</strong>
                     <span>
-                      {piezas(q)}
+                      {[q.nombre, q.codigo].filter(Boolean).join(' · ')}
                       {q.origen === 'web' && <span className="pq-origen" style={{ marginLeft: 6 }}>web</span>}
                     </span>
                   </td>
                   <td data-label="Tope" className={'pq-tope' + (plazo.riesgo ? ' pq-riesgo' : '')}>
                     {plazo.riesgo && '⚠ '}
                     {plazo.texto}
+                    {q.urgente && ['nuevo', 'revisado', 'aceptado', 'imprimiendo'].includes(q.estado) && ' · urgente'}
                   </td>
                   <td data-label="Total" className="adm-num">{euros(importe(q))}</td>
                   <td data-label="Cobro">

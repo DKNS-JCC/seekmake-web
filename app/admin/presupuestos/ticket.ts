@@ -8,7 +8,7 @@ import type { CuponRow, Quote } from '@/lib/types';
 import { ANCHO } from '@/lib/impresora-termica';
 import { CONTACTO } from '@/lib/contacto';
 import { euros } from '@/lib/recibo/types';
-import { diaCorto, piezas } from './estados';
+import { diaCorto, nombrePieza, piezas } from './estados';
 
 const M = 12; // margen lateral
 const UTIL = ANCHO - 2 * M;
@@ -58,17 +58,6 @@ export function partirLineas(t: string, ancho: number, medir: (s: string) => num
 /** «Q-2026-0049» → «Pedido #0049»: el formato serie-año-correlativo parece de factura. */
 export function numeroPedido(codigo: string): string {
   return `Pedido #${codigo.match(/(\d+)$/)?.[1] ?? codigo}`;
-}
-
-/** Nombre de archivo → nombre legible: sin extensión, sin «obj_2_» ni «(1)», guiones bajos a espacios. */
-export function nombrePieza(archivo: string): string {
-  const limpio = archivo
-    .replace(/\.(stl|3mf|obj|step|stp)$/i, '')
-    .replace(/^obj_\d+_/i, '')
-    .replace(/\s*\(\d+\)$/, '')
-    .replace(/_+/g, ' ')
-    .trim();
-  return limpio || archivo;
 }
 
 /** Líneas del ticket: desglose («pieza.stl — PLA (~2 g…)») con material y colores; sin desglose, una línea con el total. */

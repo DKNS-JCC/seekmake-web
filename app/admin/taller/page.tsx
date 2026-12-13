@@ -11,13 +11,13 @@ import { normalizeSettings, hoyMadrid } from '@/lib/quote/pricing';
 import { useAdminAuth, AccesoDenegado } from '../_components/useAdminAuth';
 import { AdminCabecera } from '../_components/AdminNav';
 import { ErrorBanner } from '../_components/ErrorBanner';
-import { ESTADO_LABEL, plazoDe } from '../presupuestos/estados';
-import type { QuoteEstado } from '@/lib/types';
+import { ESTADO_LABEL, plazoDe, titulo } from '../presupuestos/estados';
+import type { Quote } from '@/lib/types';
 
 type Fila = {
   id: string;
-  data: { impresora?: string; horas?: string; descripcion?: string; cantidad?: number };
-  quotes: { codigo: string; nombre: string; estado: QuoteEstado; fecha_prometida: string | null; urgente: boolean };
+  data: { impresora?: string; horas?: string; descripcion?: string };
+  quotes: Pick<Quote, 'codigo' | 'nombre' | 'estado' | 'fecha_prometida' | 'urgente' | 'archivos' | 'descripcion' | 'cantidad'>;
 };
 
 export default function AdminTaller() {
@@ -33,7 +33,7 @@ export default function AdminTaller() {
       const [o, cola, s] = await Promise.all([
         supabase()
           .from('orders')
-          .select('id, data, quotes!inner(codigo, nombre, estado, fecha_prometida, urgente, archivado)')
+          .select('id, data, quotes!inner(codigo, nombre, estado, fecha_prometida, urgente, archivado, archivos, descripcion, cantidad)')
           .eq('empresa', '3dcc')
           .in('quotes.estado', ['aceptado', 'imprimiendo'])
           .eq('quotes.archivado', false),
@@ -77,10 +77,9 @@ export default function AdminTaller() {
                 <li key={f.id}>
                   <Link href={`/admin/presupuestos?abrir=${encodeURIComponent(f.quotes.codigo)}`} className="hoy-fila">
                     <span className="hoy-fila-txt">
-                      <strong>{f.quotes.nombre}</strong>
+                      <strong>{titulo(f.quotes, f.data.descripcion)}</strong>
                       <span>
-                        {f.quotes.codigo} · {f.data.descripcion || 'sin descripción'}
-                        {f.data.impresora ? ` · ${f.data.impresora}` : ''} · {ESTADO_LABEL[f.quotes.estado]}
+                        {[f.data.impresora, ESTADO_LABEL[f.quotes.estado], f.quotes.nombre].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <span className="adm-num">

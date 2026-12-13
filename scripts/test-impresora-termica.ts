@@ -4,7 +4,8 @@
 //   npx tsx scripts/test-impresora-termica.ts
 
 import { ANCHO, crc8, empaquetar, orden } from '../lib/impresora-termica';
-import { cuidados, esNavidad, lineasTicket, nombrePieza, numeroPedido, partirLineas } from '../app/admin/presupuestos/ticket';
+import { cuidados, esNavidad, lineasTicket, numeroPedido, partirLineas } from '../app/admin/presupuestos/ticket';
+import { nombrePieza } from '../app/admin/presupuestos/estados';
 import { check, done, section } from './_assert';
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -49,6 +50,7 @@ section('Número y nombres de pieza');
 check('Q-2026-0049 → Pedido #0049', numeroPedido('Q-2026-0049') === 'Pedido #0049');
 check('obj_2_Uchwyt montażowy (1).stl → Uchwyt montażowy', nombrePieza('obj_2_Uchwyt montażowy (1).stl') === 'Uchwyt montażowy');
 check('soporte_movil.stl → soporte movil', nombrePieza('soporte_movil.stl') === 'soporte movil');
+check('Dark+Knight+batman.3mf → Dark Knight batman', nombrePieza('Dark+Knight+batman.3mf') === 'Dark Knight batman');
 check('un nombre que se queda vacío no desaparece', nombrePieza('obj_1_.stl') === 'obj_1_.stl');
 
 section('Ticket de Navidad');

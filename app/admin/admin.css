@@ -220,6 +220,7 @@
 .adm-drawer-cab h2 {
     font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 0.02em;
     color: var(--text); min-width: 0; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .adm-drawer-x {
     flex-shrink: 0;

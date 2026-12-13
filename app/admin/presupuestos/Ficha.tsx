@@ -28,7 +28,7 @@ import { useAdminAuth } from '../_components/useAdminAuth';
 import { parseNumero } from '@/lib/quote/formatos';
 import {
   AVISABLES, ESTADOS, ESTADO_COLOR, ESTADO_LABEL, PAGO_LABEL, siguientePaso,
-  diaCorto, fechaCorta, piezas
+  diaCorto, fechaCorta, piezas, titulo
 } from './estados';
 import { contabilizarMaterial, lineasMaterial, parchearOrden, type PedidoRow } from './orden';
 
@@ -280,7 +280,7 @@ export function Ficha({
       onClose={onCerrar}
       error={error}
       dirty={dirty}
-      title={`${q.codigo} · ${q.nombre}`}
+      title={titulo(q, d?.descripcion)}
       footer={
         <>
           <span className="fi-principal-pie">{principal('fi-pie')}</span>
@@ -296,6 +296,8 @@ export function Ficha({
           </span>{' '}
           {tope} · <strong className="adm-num">{euros(total)}</strong> · cobrado {euros(pagado)}
           {q.origen === 'web' && <span className="pq-origen" style={{ marginLeft: 8 }}>web</span>}
+          <br />
+          {[q.nombre, q.codigo].filter(Boolean).join(' · ')}
         </p>
         <div className="fi-principal-cab">{principal('fi-cabeza')}</div>
         {['aceptado', 'imprimiendo', 'listo'].includes(q.estado) && senalPendiente(total, pagado) && (
