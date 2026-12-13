@@ -1593,6 +1593,64 @@ await check('la config de la Calculadora no guarda secretos (Stripe fuera, contr
   await client.query(`update public.empresa_docs set data = $1 where empresa = '3dcc' and doc = 'config'`, [previo]);
 });
 
+// ── Archivos de clientes caducados (20261213230000) ────────────────────────
+console.log('\n▸ Limpieza de archivos de clientes');
+
+await check('archivos_caducados: los plazos de la política de privacidad, ni un archivo de más', async () => {
+  await client.query('begin');
+  try {
+    await comoAdmin();
+    await client.query('alter table public.quotes disable trigger touch_quotes');
+    const sube = (bucket, name, hace) =>
+      client.query(`insert into storage.objects (bucket_id, name, created_at) values ($1, $2, now() - $3::interval)`, [bucket, name, hace]);
+    const pide = async (estado, tocado, name, subido) => {
+      await sube('quote-uploads', name, subido);
+      const { rows: [q] } = await client.query(
+        `insert into public.quotes (nombre, email, telefono, material, cantidad, entrega, precio_total, estado, archivos)
+         values ('Cad', 'cad@example.com', '6', 'PLA', 1, 'recogida', 20, $1, $2) returning id`,
+        [estado, JSON.stringify([{ nombre: 'otra.stl', path: `otra-${name}` }, { nombre: 'x.stl', path: name }])]
+      );
+      await client.query('update public.quotes set updated_at = now() - $2::interval where id = $1', [q.id, tocado]);
+    };
+    await client.query('delete from storage.objects');
+
+    await sube('tasador-miniaturas', 'mini-29d', '29 days');
+    await sube('tasador-miniaturas', 'mini-31d CADUCA', '31 days');
+    await sube('contact-uploads', 'contacto-59d', '59 days');
+    await sube('contact-uploads', 'contacto-61d CADUCA', '61 days');
+    await sube('quote-uploads', 'huerfano-47h', '47 hours');
+    await sube('quote-uploads', 'huerfano-49h CADUCA', '49 hours');
+    for (const estado of ['nuevo', 'revisado', 'aceptado', 'imprimiendo', 'listo']) {
+      await pide(estado, '100 days', `${estado}-119d`, '119 days');
+    }
+    await pide('aceptado', '1 day', 'tope-121d CADUCA', '121 days');
+    await pide('entregado', '29 days', 'entregado-29d', '60 days');
+    await pide('entregado', '31 days', 'entregado-31d CADUCA', '60 days');
+    await pide('rechazado', '31 days', 'rechazado-31d CADUCA', '60 days');
+    // Otros buckets: nunca.
+    await sube('recibos', 'recibo-viejo', '900 days');
+    await sube('product-images', 'foto-vieja', '900 days');
+
+    const { rows } = await client.query('select bucket, ruta from public.archivos_caducados()');
+    const salen = rows.map((r) => r.ruta).sort();
+    const { rows: deben } = await client.query(`select name from storage.objects where name like '%CADUCA'`);
+    assert(deben.length === 6 && JSON.stringify(salen) === JSON.stringify(deben.map((r) => r.name).sort()), JSON.stringify(salen));
+
+    for (const rol of ['anon', 'authenticated']) {
+      await client.query('savepoint s');
+      let lanzo = false;
+      try {
+        await client.query(`set local role ${rol}`);
+        await client.query('select * from public.archivos_caducados()');
+      } catch { lanzo = true; }
+      await client.query('rollback to savepoint s');
+      assert(lanzo, `${rol} puede listar las rutas de los archivos de clientes`);
+    }
+  } finally {
+    await client.query('rollback');
+  }
+});
+
 // ── Cierre ─────────────────────────────────────────────────────────────────
 await client.end();
 pararServidor();
