@@ -16,14 +16,16 @@
 //   /admin/encargo                    alta
 //   /admin/encargo?editar=Q-…         editar y recalcular
 //   /admin/encargo?solicitud=Q-…      presupuestar una solicitud del tasador
+//   /admin/encargo?mensaje=<id>       alta con los datos de un mensaje de contacto
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { Color, Filamento } from '@/lib/types';
+import type { Color, Filamento, MensajeContacto } from '@/lib/types';
 import { colorPreviewStyle } from '@/lib/color-preview';
 import { ordenarColores } from '@/lib/color-orden';
 import { useAdminAuth, AccesoDenegado } from '../_components/useAdminAuth';
 import { AdminCabecera } from '../_components/AdminNav';
+import { CONTADORES } from '../_components/NuevosBadge';
 import { ErrorBanner } from '../_components/ErrorBanner';
 import { CampoNumero, CampoTiempo } from '../_components/Campos';
 import { Opciones } from '../_components/Opciones';
@@ -227,6 +229,7 @@ export default function NuevoEncargo() {
   const [f, setF] = useState<Form>(() => formVacio(null, 'Baja (25%)'));
   const [editando, setEditando] = useState<Pedido | null>(null);
   const [solicitud, setSolicitud] = useState(false);
+  const [mensaje, setMensaje] = useState<Pick<MensajeContacto, 'id' | 'nombre' | 'email' | 'telefono' | 'mensaje'> | null>(null);
   const [tocados, setTocados] = useState<Set<string>>(new Set());
   const [intentado, setIntentado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -288,8 +291,22 @@ export default function NuevoEncargo() {
     const codigo = u.get('editar') ?? u.get('solicitud');
     const p = codigo ? ps.find((x) => x.quotes?.codigo === codigo.toUpperCase()) : null;
     if (codigo && !p) setErrorCarga(`No encuentro el pedido ${codigo}.`);
+    const idMensaje = u.get('mensaje');
+    const msj = idMensaje
+      ? (await sb.from('mensajes_contacto').select('id, nombre, email, telefono, mensaje').eq('id', idMensaje).maybeSingle()).data
+      : null;
+    if (idMensaje && !msj) setErrorCarga('No encuentro ese mensaje.');
     if (p) {
       cargarPedido(p, u.has('solicitud'), c, s);
+    } else if (msj) {
+      setMensaje(msj);
+      setF({
+        ...formVacio(c, riesgoDe(s.calculadora.error)),
+        nombre: msj.nombre,
+        email: msj.email,
+        telefono: msj.telefono,
+        descripcion: msj.mensaje.replace(/\s+/g, ' ').slice(0, 200)
+      });
     } else {
       const borrador = leerLS<Form>(LS_BORRADOR);
       setF(borrador?.lineas?.length ? { ...formVacio(c, riesgoDe(s.calculadora.error)), ...borrador } : formVacio(c, riesgoDe(s.calculadora.error)));
@@ -302,10 +319,17 @@ export default function NuevoEncargo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed]);
 
-  // Foco en los gramos al abrir (entrada rápida: gramos → Tab → tiempo).
+  // Foco en los gramos al abrir (entrada rápida: gramos → Tab → tiempo). Desde
+  // un mensaje, en la descripción y seleccionada: es el texto del cliente y lo
+  // va a leer en su presupuesto, así que hay que resumirlo.
   useEffect(() => {
-    if (!cargando && cfg && !resultado) gramosRef.current?.focus();
-  }, [cargando, cfg, resultado]);
+    if (cargando || !cfg || resultado) return;
+    if (!mensaje) return gramosRef.current?.focus();
+    const desc = document.getElementById('enc-desc') as HTMLInputElement | null;
+    desc?.focus({ preventScroll: true });
+    desc?.select();
+    desc?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [cargando, cfg, resultado, mensaje]);
 
   function cargarPedido(p: Pedido, esSolicitud: boolean, c: ConfigCalculadora, s: QuoteSettings) {
     const d = p.data;
@@ -353,10 +377,10 @@ export default function NuevoEncargo() {
 
   // Borrador local (solo en el alta), sin antirrebote para el precio.
   useEffect(() => {
-    if (cargando || editando || resultado) return;
+    if (cargando || editando || mensaje || resultado) return;
     const t = setTimeout(() => escribirLS(LS_BORRADOR, f), 600);
     return () => clearTimeout(t);
-  }, [f, cargando, editando, resultado]);
+  }, [f, cargando, editando, mensaje, resultado]);
 
   // ── Derivados ──
   const esK1 = /k1/i.test(f.impresora);
@@ -774,7 +798,11 @@ export default function NuevoEncargo() {
       }
 
       escribirLS(LS_ULTIMO, { impresora: f.impresora, material: f.lineas[0].material, color: f.lineas[0].color });
-      if (!editando) escribirLS(LS_BORRADOR, null);
+      if (mensaje) {
+        // Ya es un pedido: deja de estar por contestar. Si falla, sigue en la bandeja.
+        await sb.from('mensajes_contacto').update({ contestado_at: ahora }).eq('id', mensaje.id).is('contestado_at', null);
+        window.dispatchEvent(new Event(CONTADORES));
+      } else if (!editando) escribirLS(LS_BORRADOR, null);
 
       const res2: Resultado = {
         codigo: q?.codigo ?? null,
@@ -827,6 +855,7 @@ export default function NuevoEncargo() {
   function limpiarForm() {
     setEditando(null);
     setSolicitud(false);
+    setMensaje(null);
     setLaminado(null);
     setSugerenciaDesc('');
     setIntentado(false);
@@ -1283,6 +1312,7 @@ export default function NuevoEncargo() {
           {/* ── Encargo ── */}
           <section className="adm-card" aria-labelledby="t-encargo">
             <h2 id="t-encargo" className="adm-card-titulo">Encargo</h2>
+            {mensaje && <p className="enc-mensaje">{mensaje.mensaje}</p>}
             <div className="enc-dos enc-dos-desc">
               <label className="enc-campo">
                 <span className="enc-rotulo">Descripción</span>

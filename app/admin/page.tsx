@@ -8,6 +8,8 @@ import { mensajeDeError } from '@/lib/errors';
 import { useAdminAuth, AccesoDenegado } from './_components/useAdminAuth';
 import { AdminCabecera } from './_components/AdminNav';
 import { ErrorBanner } from './_components/ErrorBanner';
+import { hace } from '@/lib/hace';
+import { MensajesHoy } from './mensajes/MensajesHoy';
 import { hoyMadrid, senalPendiente } from '@/lib/quote/pricing';
 import { plazoDe, titulo as tituloPedido } from './presupuestos/estados';
 
@@ -20,14 +22,6 @@ type Fila = Pick<
 > & { orders: { descripcion: string | null }[] };
 
 const DIA = 24 * 60 * 60 * 1000;
-
-function hace(iso: string): string {
-  const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
-  if (h < 1) return 'hace un momento';
-  if (h < 24) return `hace ${h} h`;
-  const d = Math.floor(h / 24);
-  return `hace ${d} día${d === 1 ? '' : 's'}`;
-}
 
 function Grupo({
   titulo,
@@ -134,7 +128,7 @@ export default function AdminHoy() {
       ) : (
         <>
           <div className="hoy-kpis">
-            <div><span>{nuevos.length}</span>sin contestar</div>
+            <div><span>{nuevos.length}</span>por revisar</div>
             <div><span>{enMarcha.length}</span>en producción</div>
             <div><span>{listos.length}</span>para entregar</div>
             <div><span>{euros(pendiente)}</span>por cobrar</div>
@@ -142,6 +136,7 @@ export default function AdminHoy() {
             {sinSenal > 0 && <div className="hoy-alerta"><span>{sinSenal}</span>con la señal pendiente</div>}
           </div>
           <div className="hoy-grid">
+            <MensajesHoy />
             <Grupo
               titulo="Por revisar"
               vacio="Ninguna solicitud nueva."

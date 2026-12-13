@@ -42,7 +42,7 @@ export default function PrivacidadPage() {
               letterSpacing: '0.1em'
             }}
           >
-            Última actualización: 9 de noviembre de 2026
+            Última actualización: 13 de diciembre de 2026
           </p>
 
           <div className="terms-card">
@@ -64,7 +64,8 @@ export default function PrivacidadPage() {
             <ul>
               <li>
                 <strong>Formulario de contacto:</strong> nombre, email, teléfono (opcional),
-                el tipo de consulta, tu mensaje y los archivos que adjuntes.
+                el tipo de consulta, tu mensaje, los archivos que adjuntes y la página
+                desde la que nos escribes.
               </li>
               <li>
                 <strong>Calculadora de presupuesto:</strong> nombre, email, teléfono,
@@ -214,8 +215,9 @@ export default function PrivacidadPage() {
                 borran solos a los 60 días.
               </li>
               <li>
-                <strong>Consultas de contacto:</strong> el tiempo necesario para
-                atenderlas.
+                <strong>Consultas de contacto:</strong> la copia de nuestro panel se
+                borra sola a los 12 meses; los correos, los guardamos el tiempo
+                necesario para atenderlas.
               </li>
               <li>
                 <strong>Lista de ofertas por email:</strong> mientras conservemos tu

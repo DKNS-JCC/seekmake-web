@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { NuevosBadge } from './NuevosBadge';
+import { MensajesBadge, NuevosBadge } from './NuevosBadge';
 import { RebuildButton } from './RebuildButton';
 
 // Ordenado por el trabajo que se hace, de lo diario a lo raro: pedidos cada
@@ -12,7 +12,13 @@ import { RebuildButton } from './RebuildButton';
 type Enlace = { href: string; label: string; badge?: ReactNode };
 const GRUPOS: { titulo: string; plegado?: boolean; links: Enlace[] }[] = [
   { titulo: '', links: [{ href: '/admin', label: 'Hoy' }] },
-  { titulo: 'Pedidos', links: [{ href: '/admin/presupuestos', label: 'Pedidos', badge: <NuevosBadge /> }] },
+  {
+    titulo: 'Clientes',
+    links: [
+      { href: '/admin/presupuestos', label: 'Pedidos', badge: <NuevosBadge /> },
+      { href: '/admin/mensajes', label: 'Mensajes', badge: <MensajesBadge /> }
+    ]
+  },
   {
     titulo: 'Taller',
     links: [

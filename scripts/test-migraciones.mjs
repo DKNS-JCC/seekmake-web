@@ -1651,6 +1651,47 @@ await check('archivos_caducados: los plazos de la política de privacidad, ni un
   }
 });
 
+// ── Mensajes de contacto (20261214000000) ──────────────────────────────────
+console.log('\n▸ Mensajes de contacto');
+
+await check('mensajes_contacto: solo el admin lee, marca y borra', async () => {
+  // Arriba se dan permisos de tabla a anon y authenticated: aquí se prueba el RLS.
+  const como = async (rol, admin, sql) => {
+    await client.query('begin');
+    try {
+      await client.query(`set local role ${rol}`);
+      await (admin ? comoAdmin() : comoAnon());
+      return (await client.query(sql)).rowCount;
+    } catch (e) {
+      return e.code;
+    } finally {
+      await client.query('rollback');
+      await comoAdmin();
+    }
+  };
+  await client.query(`delete from public.mensajes_contacto`);
+  await client.query(`insert into public.mensajes_contacto (nombre, email, mensaje) values ('Ana', 'ana@example.com', 'Hola, quiero una pieza')`);
+  const leer = 'select * from public.mensajes_contacto';
+  const marcar = 'update public.mensajes_contacto set contestado_at = now()';
+  const borrar = 'delete from public.mensajes_contacto';
+  const insertar = `insert into public.mensajes_contacto (nombre, email, mensaje) values ('x', 'x@x.es', 'x')`;
+  for (const sql of [leer, marcar, borrar]) {
+    for (const rol of ['anon', 'authenticated']) {
+      const r = await como(rol, false, sql);
+      assert(r === 0, `${rol} sin ser admin: «${sql.slice(0, 30)}» → ${r}`);
+    }
+    const admin = await como('authenticated', true, sql);
+    assert(admin === 1, `el admin no puede: «${sql.slice(0, 30)}» → ${admin}`);
+  }
+  for (const rol of ['anon', 'authenticated']) {
+    const r = await como(rol, false, insertar);
+    assert(r === '42501', `${rol} puede insertar mensajes (${r})`);
+  }
+  const { rows: [m] } = await client.query(leer);
+  assert(!m.sospechoso && !m.correo_enviado && m.contestado_at === null && Array.isArray(m.archivos), JSON.stringify(m));
+  await client.query(borrar);
+});
+
 // ── Cierre ─────────────────────────────────────────────────────────────────
 await client.end();
 pararServidor();

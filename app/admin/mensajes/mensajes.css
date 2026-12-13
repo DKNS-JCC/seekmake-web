@@ -1,0 +1,34 @@
+/* Bandeja «Mensajes». Los filtros, el cajón y los botones son los de admin.css. */
+
+.msj-lista { list-style: none; display: grid; gap: 10px; max-width: 760px; }
+.msj-fila {
+    padding: 14px 16px; min-width: 0; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+}
+.msj-fila:hover { border-color: var(--border-h); }
+.msj-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.msj-fila-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.msj-fila-cab strong { font-size: 15px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.msj-fila-cab span { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+.msj-tipo { font-size: 12px; color: var(--muted); }
+.msj-fila p {
+    margin-top: 6px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.msj-alerta { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #b91c1c; }
+.dark .msj-alerta { color: #f87171; }
+
+.msj-meta { font-size: 13px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.msj-meta a, .msj-archivos a { color: var(--accent); }
+.msj-texto {
+    margin: 16px 0; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+    font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.msj-archivos { list-style: none; margin-bottom: 16px; font-size: 14px; overflow-wrap: anywhere; }
+.msj-archivos a { display: inline-flex; align-items: center; min-height: 44px; }
+.msj-archivos span { color: var(--muted); }
+.msj-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.adm .msj-acciones .btn-outline { min-height: 44px; }
+.adm .msj-borrar { color: #b91c1c; }
+.dark .adm .msj-borrar { color: #f87171; }
