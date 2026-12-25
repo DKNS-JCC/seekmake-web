@@ -15,7 +15,7 @@ import { formatHoras, formatNumero } from '@/lib/quote/formatos';
 import { percentil } from '@/lib/quote/estadistica';
 import { hoyMadrid } from '@/lib/quote/pricing';
 import {
-  TRAMOS, aceptacion, aciertoRiesgo, caja, csvPedidos, deudas, enSpan, puntualidad, recurrentes, resumen, tramoDe,
+  TRAMOS, aceptacion, aciertoRiesgo, caja, csvPedidos, deudas, enSpan, propinas, puntualidad, recurrentes, resumen, tramoDe,
   type Pedido, type Span
 } from '@/lib/quote/dinero';
 import { Bar, Cifra } from './Bar';
@@ -62,6 +62,11 @@ export function useDinero({
       nombre: t.label,
       ...aceptacion(r.emitidos.filter((o) => tramoDe(Number(o.precio_final) || 0) === i))
     }));
+    const telefonoDe = new Map(quotes.map((q) => [q.id, q.telefono]));
+    const delPeriodo = new Set(r.comprometidos);
+    const propinasLista = propinas(
+      filas.filter((f) => delPeriodo.has(f.data)).map((f) => ({ pedido: f.data, telefono: telefonoDe.get(f.quote_id ?? '') }))
+    );
     // Puntualidad: solicitudes terminadas en el periodo (por la fecha en que quedaron listas).
     const terminadas = quotes.filter((q) => q.listo_at && enSpan(new Date(q.listo_at).getTime(), span));
     const pun = puntualidad(terminadas, hoyMadrid());
@@ -73,7 +78,7 @@ export function useDinero({
     );
     const ratios = midi.map((q) => Number(q.coste_real) / Number(q.coste_estimado));
     return {
-      r, c, debe, porOrigen, porTramo, pun, vencidas,
+      r, c, debe, propinasLista, porOrigen, porTramo, pun, vencidas,
       acept: aceptacion(r.emitidos),
       riesgo: aciertoRiesgo(r.comprometidos),
       repiten: recurrentes(r.comprometidos).slice(0, 5),
@@ -136,6 +141,19 @@ export function PanelDinero({ d }: { d: D }) {
       </li>
     );
   };
+  const propina = (p: (typeof d.propinasLista)[number]) => (
+    <li key={p.telefono || p.nombre}>
+      <span className="est-fila">
+        <span>
+          <strong>{p.nombre}</strong>
+          <small>{p.telefono || 'sin teléfono'} · {p.pedidos} pedido{p.pedidos === 1 ? '' : 's'}</small>
+        </span>
+        <span className="adm-num">{euros(p.total)}</span>
+      </span>
+    </li>
+  );
+  const propinaTotal = d.propinasLista.reduce((s, p) => s + p.total, 0);
+  const conPropina = d.propinasLista.reduce((s, p) => s + p.pedidos, 0);
   const maxMetodo = Math.max(1, ...d.c.porMetodo.map(([, v]) => v));
   return (
     <>
@@ -193,6 +211,21 @@ export function PanelDinero({ d }: { d: D }) {
         )}
       </Tarjeta>
 
+      <Tarjeta titulo={`¿Quién deja propina? · ${euros(propinaTotal)}`}>
+        {d.propinasLista.length === 0 ? <p className="hoy-vacio">Nadie ha pagado de más en este periodo.</p> : (
+          <>
+          <p style={{ margin: '0 0 8px' }}>{conPropina} de {d.r.comprometidos.length} pedidos.</p>
+          <ul className="est-lista">{d.propinasLista.slice(0, 5).map(propina)}</ul>
+          {d.propinasLista.length > 5 && (
+            <details className="est-mas">
+              <summary>Ver los otros {d.propinasLista.length - 5}</summary>
+              <ul className="est-lista">{d.propinasLista.slice(5).map(propina)}</ul>
+            </details>
+          )}
+          </>
+        )}
+        <p className="est-nota">Es lo cobrado por encima del precio. Para apuntarla, registra en Cobros lo que te dieron de verdad. Si no era propina, corrige el precio del pedido.</p>
+      </Tarjeta>
 
       {d.repiten.length > 0 && (
         <Tarjeta titulo="Clientes que repiten">

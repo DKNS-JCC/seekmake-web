@@ -200,6 +200,32 @@ export function recurrentes(comprometidos: Pedido[]): Cliente[] {
   return [...m.values()].filter((c) => c.pedidos > 1).sort((a, b) => b.facturado - a.facturado);
 }
 
+/** Lo pagado por encima del precio, íntegro (sin repartir con el socio). 0 si no llega o va justo. */
+export const propinaDe = (o: Pedido) =>
+  Math.max(0, round2(Number(o?.importe_pagado || 0) - Number(o?.precio_final || 0)));
+
+export type Propina = { nombre: string; telefono: string; pedidos: number; total: number };
+/**
+ * Propinas por cliente, de mayor a menor. Junta por teléfono (9 últimas cifras,
+ * que a veces está escrito en el nombre) y, si no hay, por nombre.
+ */
+export function propinas(lista: { pedido: Pedido; telefono?: string | null }[]): Propina[] {
+  const m = new Map<string, Propina>();
+  for (const { pedido: o, telefono } of lista) {
+    const extra = propinaDe(o);
+    if (extra <= 0) continue;
+    const nombre = String(o.cliente || '').trim();
+    const cifras = (s: string) => s.replace(/\D/g, '');
+    const tel = cifras(String(telefono || '')) || (/^[+\d\s]{9,}$/.test(nombre) ? cifras(nombre) : '');
+    const k = tel ? tel.slice(-9) : nombre.toLowerCase();
+    const p = m.get(k) ?? { nombre: nombre || 'Sin nombre', telefono: tel.slice(-9), pedidos: 0, total: 0 };
+    p.pedidos++;
+    p.total = round2(p.total + extra);
+    m.set(k, p);
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}
+
 /** Puntualidad: ¿se llegó a la fecha tope? `listo_at` (instante) frente a `fecha_prometida` (día). */
 export function puntualidad(
   quotes: { fecha_prometida?: string | null; listo_at?: string | null }[],

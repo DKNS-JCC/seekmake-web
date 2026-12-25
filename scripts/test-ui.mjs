@@ -417,6 +417,10 @@ await check('Dinero: cifras del periodo, cobros por método y bloques con su pre
     assert(html.includes(t), `falta el bloque «${t}»`);
   }
   assert(html.includes('/admin/presupuestos?abrir=Q-2026-0102&amp;pestana=cobros'), 'quien debe no enlaza a la ficha');
+  const conPropina = render(Dinero, {
+    filas: [ped(1, 'Entregado', { importe_pagado: 41.6 })], quotes: [quote(1, { telefono: '600 11 12 22' })], cobros: [], recibos: [], span: spanDe('concreto', '2026-11')
+  });
+  assert(conPropina.includes('¿Quién deja propina? · 1,60 €') && conPropina.includes('600111222'), 'no enseña la propina con su teléfono');
   // Sin datos no revienta y lo dice.
   const vacio = render(Dinero, { filas: [], quotes: [], cobros: [], recibos: [], span: spanDe('concreto', '2026-11') });
   assert(vacio.includes('Sin datos en este periodo') && !vacio.includes('NaN'), 'el periodo vacío rompe o enseña NaN');
