@@ -9,7 +9,7 @@
 // @ts-expect-error — módulo JS sin tipos (copia de la Calculadora)
 import { isCommitted, normalizeEstado, orderCashEvents, orderRealCost, orderRealProfit } from './calculadora-7.2/backend.mjs';
 import {
-  aceptacion, aciertoRiesgo, caja, csvPedidos, costeReal, cuota, deudas, esComprometido, fechaPedido, puntualidad,
+  aceptacion, aciertoRiesgo, caja, csvPedidos, costeReal, cuota, deudas, esComprometido, fechaPedido, propinas, puntualidad,
   recurrentes, resumen, spanDe, tramoDe, type Pedido
 } from '../lib/quote/dinero';
 import { check, done, eq, section } from './_assert';
@@ -132,6 +132,22 @@ section('Pendiente, aceptación, riesgo, clientes y puntualidad');
   );
   check('puntualidad: 2 de 3 en plazo, 1 vencido sin terminar', p.medidos === 3 && p.enPlazo === 2 && p.vencidosSinTerminar === 1, JSON.stringify(p));
   eq('retraso medio (−1, 0, +2 días)', p.desvioMedioDias, 1 / 3, 1e-9);
+}
+
+section('Propinas: lo pagado por encima del precio, por cliente');
+{
+  const o = (cliente: string, precio_final: number, importe_pagado: number) => ({ cliente, precio_final, importe_pagado });
+  const p = propinas([
+    { pedido: o('Javier', 6.8, 7), telefono: '609 10 20 58' },
+    { pedido: o('Javi', 5.8, 6), telefono: '+34609102058' },
+    { pedido: o('630174612', 14.95, 25), telefono: '' },
+    { pedido: o('Marcos', 14.95, 15), telefono: null },
+    { pedido: o('Ana', 40, 20), telefono: '600111222' }, // a medias: no es propina
+    { pedido: o('Eva', 40, 40), telefono: '600111333' }
+  ]);
+  check('solo quien paga de más, de mayor a menor', p.map((x) => x.total).join() === '10.05,0.4,0.05', JSON.stringify(p));
+  check('mismo teléfono escrito distinto = un cliente', p[1].pedidos === 2 && p[1].telefono === '609102058');
+  check('teléfono sacado del nombre; sin él, vacío', p[0].telefono === '630174612' && p[2].telefono === '');
 }
 
 section('Exportación CSV (misma que Statistics.vue)');
