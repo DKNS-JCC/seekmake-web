@@ -1692,6 +1692,51 @@ await check('mensajes_contacto: solo el admin lee, marca y borra', async () => {
   await client.query(borrar);
 });
 
+// ── Llamadas (20261225223000) ───────────────────────────────────────────────
+console.log('\n▸ Llamadas');
+
+await check('llamadas: solo lee el admin y solo se escribe con la clave', async () => {
+  const como = async (rol, admin, sql, params = []) => {
+    await client.query('begin');
+    try {
+      await client.query(`set local role ${rol}`);
+      await (admin ? comoAdmin() : comoAnon());
+      return (await client.query(sql, params)).rowCount;
+    } catch (e) {
+      return e.code;
+    } finally {
+      await client.query('rollback');
+      await comoAdmin();
+    }
+  };
+  const leer = 'select * from public.llamadas';
+  const insertar = `insert into public.llamadas (id, inicio, persona, estado) values ('x', now(), 'p', 'busy')`;
+  const registrar = 'select public.registrar_llamadas($1, $2)';
+  const fila = (o = {}) => JSON.stringify([{ id: 'a', inicio: '2026-12-25T20:00:00Z', persona: 'p', estado: 'busy', ...o }]);
+
+  for (const clave of ['mala', '', null]) {
+    const r = await como('anon', false, registrar, [clave, fila()]);
+    assert(r === '42501', `registra con la clave ${JSON.stringify(clave)} (${r})`);
+  }
+  // Con una clave de prueba en lugar de la real, que no está en el repositorio.
+  const { rows: [{ def }] } = await client.query(`select pg_get_functiondef('public.registrar_llamadas(text, jsonb)'::regprocedure) def`);
+  await client.query(def.replace(/'[0-9a-f]{64}'/, `encode(sha256('prueba'), 'hex')`));
+  await client.query(registrar, ['prueba', fila({ avisada_at: '2026-12-25T20:01:00Z', contesto: true })]);
+  await client.query(registrar, ['prueba', fila({ estado: 'no answer' })]);
+  await client.query(def);
+  const { rows } = await client.query(leer);
+  assert(rows.length === 1 && rows[0].estado === 'no answer' && rows[0].avisada_at && rows[0].contesto, JSON.stringify(rows));
+
+  for (const rol of ['anon', 'authenticated']) {
+    const r = await como(rol, false, leer);
+    assert(r === 0 || r === '42501', `${rol} sin ser admin lee llamadas (${r})`);
+    const i = await como(rol, false, insertar);
+    assert(i === '42501', `${rol} puede insertar llamadas (${i})`);
+  }
+  assert((await como('authenticated', true, leer)) === 1, 'el admin no puede leer');
+  await client.query('delete from public.llamadas');
+});
+
 // ── Cierre ─────────────────────────────────────────────────────────────────
 await client.end();
 pararServidor();

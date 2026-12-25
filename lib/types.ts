@@ -1,3 +1,4 @@
+import type { Llamada } from './llamadas';
 // Shared application types and the Supabase Database type.
 
 export type Acabado =
@@ -609,6 +610,7 @@ export type Database = {
       // Read-only from the browser: campana-enviar / campana-baja write them.
       campana_envios: { Row: CampanaEnvio; Insert: never; Update: never; Relationships: [] };
       email_bajas: { Row: EmailBaja; Insert: never; Update: never; Relationships: [] };
+      llamadas: { Row: Llamada; Insert: never; Update: never; Relationships: [] };
       mensajes_contacto: {
         Row: MensajeContacto;
         Insert: never;
