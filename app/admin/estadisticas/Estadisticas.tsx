@@ -3,7 +3,7 @@
 // Lo que se ve en Dinero → Estadísticas (la carga está en page.tsx). Arriba, fijos, el periodo y las cifras del dinero;
 // debajo, una pestaña por pregunta: Dinero (por dónde entra, quién debe),
 // Pedidos (aceptación, plazos, riesgo, acierto del tasador), Tasador web
-// (embudo, tráfico, WhatsApp, materiales) y Se fueron (abandonos). Un solo
+// (embudo, tráfico, WhatsApp, materiales), Se fueron (abandonos) y Llamadas. Un solo
 // periodo para todo. Solo lectura, calculado en el navegador: el volumen es el
 // de un taller pequeño.
 
@@ -13,9 +13,11 @@ import { AdminCabecera } from '../_components/AdminNav';
 import { ErrorBanner } from '../_components/ErrorBanner';
 import { Abandonos, unirVisitas } from './Abandonos';
 import { PanelDinero, PanelPedidos, Tarjeta, useDinero, type FilaPedido } from './Dinero';
+import { PanelLlamadas } from './Llamadas';
 import { Pestanas } from '../_components/Pestanas';
 import { Bar, Cifra } from './Bar';
 import { PERIODOS, spanDe, type PeriodoId } from '@/lib/quote/dinero';
+import type { Llamada } from '@/lib/llamadas';
 import { etiquetaOrigen } from '@/lib/tracking';
 
 type Fila = [string, { visitas: number; solicitudes: number }];
@@ -36,7 +38,8 @@ const VISTAS = [
   { value: 'dinero', label: 'Dinero' },
   { value: 'pedidos', label: 'Pedidos' },
   { value: 'tasador', label: 'Tasador' },
-  { value: 'abandonos', label: 'Se fueron' }
+  { value: 'abandonos', label: 'Se fueron' },
+  { value: 'llamadas', label: 'Llamadas' }
 ];
 
 const ESTADOS_EN_FIRME: QuoteEstado[] = ['aceptado', 'imprimiendo', 'listo', 'entregado'];
@@ -47,10 +50,11 @@ export type Datos = {
   filas: FilaPedido[];
   cobros: Cobro[];
   recibos: Recibo[];
+  llamadas: Llamada[];
 };
 
 /** La página sin la carga: page.tsx le pasa los datos (y así se puede probar con datos de ejemplo). */
-export function Estadisticas({ quotes, eventos, filas, cobros, recibos, error }: Datos & { error?: string | null }) {
+export function Estadisticas({ quotes, eventos, filas, cobros, recibos, llamadas, error }: Datos & { error?: string | null }) {
   const [periodo, setPeriodo] = useState<PeriodoId>('30');
   const [mes, setMes] = useState('');
   const [vista, setVista] = useState('dinero');
@@ -240,6 +244,7 @@ export function Estadisticas({ quotes, eventos, filas, cobros, recibos, error }:
       <div role="tabpanel" id="est-panel" aria-labelledby={`est-${vista}`}>
         {vista === 'dinero' && <PanelDinero d={dinero} />}
         {vista === 'pedidos' && <PanelPedidos d={dinero} />}
+        {vista === 'llamadas' && <PanelLlamadas llamadas={llamadas} span={span} />}
 
         {vista === 'tasador' && (
           <>
